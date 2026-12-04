@@ -1,0 +1,715 @@
+{
+  "name": "Track Pull request",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        -96
+      ],
+      "id": "d593c87d-7332-4ebd-83c6-fdfcbb2e9b39",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "repository",
+        "operation": "getPullRequests",
+        "owner": {
+          "__rl": true,
+          "value": "Issa1011",
+          "mode": "list",
+          "cachedResultName": "Issa1011",
+          "cachedResultUrl": "https://github.com/Issa1011"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "SmartBudget-Factory",
+          "mode": "list",
+          "cachedResultName": "SmartBudget-Factory",
+          "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
+        },
+        "returnAll": true,
+        "getRepositoryPullRequestsFilters": {
+          "state": "all"
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        -96
+      ],
+      "id": "16126f68-5128-47b0-be99-79dba6057024",
+      "name": "Get pull requests ",
+      "webhookId": "1886a983-25fe-4452-9920-a0777e3292fc",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst latest = new Map();\n\nfor (const [index, item] of items.entries()) {\n\n  const branch = item.json.head?.ref;\n\n  if (!/^issue-\\d+$/.test(branch)) continue;\n\n  if (item.json.head?.repo?.full_name !== \"Issa1011/SmartBudget-Factory\" || item.json.base?.ref !== \"main\") continue;\n\n  const issueNumber = Number(branch.split(\"-\")[1]);\n\n  if (!latest.has(issueNumber) || item.json.number > latest.get(issueNumber).json.number) {\n\n    latest.set(issueNumber, { json: { ...item.json, issueNumber }, pairedItem: { item: index } });\n\n  }\n\n}\n\nreturn [...latest.values()];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -96
+      ],
+      "id": "cca7d6f1-c54f-4790-b747-41df56ab49ca",
+      "name": "Identify linked issue"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "owner": {
+          "__rl": true,
+          "value": "Issa1011",
+          "mode": "list",
+          "cachedResultName": "Issa1011",
+          "cachedResultUrl": "https://github.com/Issa1011"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "SmartBudget-Factory",
+          "mode": "list",
+          "cachedResultName": "SmartBudget-Factory",
+          "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
+        },
+        "issueNumber": "={{ $json.issueNumber }}"
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "dec1f8f4-4ef2-4e1b-8623-82dcd492b2ca",
+      "name": "Get linked issue",
+      "webhookId": "77266fab-c5b2-42ba-8ac7-09c1423f293f",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "235f17a7-11ea-4b93-9f47-333c7747472b",
+              "leftValue": "={{ $json.user.login }}",
+              "rightValue": "Issa1011",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "2ec09a2a-8c5b-4603-9ec7-bc9bd0686cf5",
+      "name": "Verify task owner"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0d8b0c55-997a-44c1-b2e4-24304497fd39",
+              "leftValue": "={{ $json.labels.some(label => label.name === \"Building\") }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "5a787357-89a0-4c2c-a713-fd5c412694e1",
+      "name": "Is task building"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "49b1f29a-f16f-40f8-b333-662bd6f5cb4d",
+              "leftValue": "={{ $('Identify linked issue').item.json.state }}",
+              "rightValue": "open",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        -192
+      ],
+      "id": "9ff79f62-b0b0-4b85-b32c-cda7fd6a7689",
+      "name": "Is pull request open"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f8eb466e-3916-497a-8bec-a219c017ea5f",
+              "leftValue": "={{ $('Identify linked issue').item.json.draft }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1568,
+        -240
+      ],
+      "id": "8f3b9abc-9b35-4460-9948-32dedeb4a835",
+      "name": "Is pull request ready"
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Issa1011",
+          "mode": "list",
+          "cachedResultName": "Issa1011",
+          "cachedResultUrl": "https://github.com/Issa1011"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "SmartBudget-Factory",
+          "mode": "list",
+          "cachedResultName": "SmartBudget-Factory",
+          "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
+        },
+        "issueNumber": "={{ $json.number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Your QA"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        -240
+      ],
+      "id": "e2768a63-755f-4066-b4c4-960827d08dd1",
+      "name": "Set statud to your QA",
+      "webhookId": "40e222a7-affa-4d36-b1a6-d3c8023154ef",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1b783c31-92c7-4e9d-b913-23600c91d867",
+              "leftValue": "={{ $json.labels.some(label => label.name === \"Your QA\") }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        48
+      ],
+      "id": "0936f82f-957c-436d-96ac-f45ec4e60247",
+      "name": "Is task awaiting QA"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "eea77ce7-13f5-4a7a-93a4-99710939e2ad",
+              "leftValue": "={{ $json.merged }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1792,
+        0
+      ],
+      "id": "c29d2b45-0939-4fa9-ac4d-248211d500c1",
+      "name": "Is pull request merged"
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Issa1011",
+          "mode": "list",
+          "cachedResultName": "Issa1011",
+          "cachedResultUrl": "https://github.com/Issa1011"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "SmartBudget-Factory",
+          "mode": "list",
+          "cachedResultName": "SmartBudget-Factory",
+          "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
+        },
+        "issueNumber": "={{ $('Identify linked issue').item.json.issueNumber }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Done"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        -96
+      ],
+      "id": "67e95a1e-d4a1-4741-a566-575a2ff203c7",
+      "name": "Set status to done",
+      "webhookId": "b310b5eb-de14-4024-84db-b3cf832ae636",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d9f90f86-ff21-4bd4-bf4d-57381c6f1d8a",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "closed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2016,
+        96
+      ],
+      "id": "a37d0611-af3f-4e5d-a0fe-cb93efd5047c",
+      "name": "Is pull request closed"
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Issa1011",
+          "mode": "list",
+          "cachedResultName": "Issa1011",
+          "cachedResultUrl": "https://github.com/Issa1011"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "SmartBudget-Factory",
+          "mode": "list",
+          "cachedResultName": "SmartBudget-Factory",
+          "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
+        },
+        "issueNumber": "={{ $('Identify linked issue').item.json.issueNumber }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Stuck"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        96
+      ],
+      "id": "c26d7e7a-aa48-48ff-ad61-7557ad7ee389",
+      "name": "Mark closed PR as stuck",
+      "webhookId": "d0e37bb8-7e7f-484e-92b6-da1261e334d5",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "createComment",
+        "owner": {
+          "__rl": true,
+          "value": "Issa1011",
+          "mode": "list",
+          "cachedResultName": "Issa1011",
+          "cachedResultUrl": "https://github.com/Issa1011"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "SmartBudget-Factory",
+          "mode": "list",
+          "cachedResultName": "SmartBudget-Factory",
+          "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
+        },
+        "issueNumber": "={{ $json.number }}",
+        "body": "[FACTORY-STATUS] The pull request was closed without being merged. Please review the task and decide whether to retry or drop it."
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        2464,
+        96
+      ],
+      "id": "e37e6e39-035f-47d2-9899-153e2fa977fb",
+      "name": "Post closed PR notification",
+      "webhookId": "1029e283-5f44-4e69-94b1-fcc518f0b2cb",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/pulls/\" + $('Identify linked issue').item.json.number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "9dcd14c2-3285-4b9e-84b4-6ff41d461041",
+      "name": "Get pull request details",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get pull requests ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get pull requests ": {
+      "main": [
+        [
+          {
+            "node": "Identify linked issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify linked issue": {
+      "main": [
+        [
+          {
+            "node": "Get linked issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get linked issue": {
+      "main": [
+        [
+          {
+            "node": "Verify task owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify task owner": {
+      "main": [
+        [
+          {
+            "node": "Is task building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is task building": {
+      "main": [
+        [
+          {
+            "node": "Is pull request open",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is task awaiting QA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is pull request open": {
+      "main": [
+        [
+          {
+            "node": "Is pull request ready",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get pull request details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is pull request ready": {
+      "main": [
+        [
+          {
+            "node": "Set statud to your QA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is task awaiting QA": {
+      "main": [
+        [
+          {
+            "node": "Get pull request details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is pull request merged": {
+      "main": [
+        [
+          {
+            "node": "Set status to done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is pull request closed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is pull request closed": {
+      "main": [
+        [
+          {
+            "node": "Mark closed PR as stuck",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Mark closed PR as stuck": {
+      "main": [
+        [
+          {
+            "node": "Post closed PR notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get pull request details": {
+      "main": [
+        [
+          {
+            "node": "Is pull request merged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "cd3d2929-24d3-44a8-afa5-243e737b12bf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"
+  },
+  "nodeGroups": [],
+  "id": "NtgITmK8zU2fmyHk",
+  "tags": []
+}
