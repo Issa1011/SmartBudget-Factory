@@ -15,7 +15,7 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
       "position": [
-        0,
+        -368,
         -96
       ],
       "id": "e196d840-08e5-4d08-b591-dcc2e6bf97c4",
@@ -47,7 +47,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        224,
+        80,
         -96
       ],
       "id": "34f301b4-19b0-4773-9dad-b491b9d5efbd",
@@ -88,7 +88,7 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.4,
       "position": [
-        448,
+        304,
         -96
       ],
       "id": "1b936e77-7a49-47e0-a7c3-f1e0b33fcf8f",
@@ -120,7 +120,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        672,
+        528,
         -96
       ],
       "id": "1ceea1c7-4dc7-4ad1-9798-b4e27a4ca33a",
@@ -142,7 +142,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1120,
+        976,
         -96
       ],
       "id": "c0c8d3ce-26df-49c4-a895-769281384594",
@@ -165,7 +165,7 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $json.number }}",
+        "issueNumber": "={{ $('Find approved specification').first().json.issue_number }}",
         "editFields": {
           "labels": [
             {
@@ -177,7 +177,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        1344,
+        1872,
         -96
       ],
       "id": "687a3aa6-c8c3-4139-9d30-b78ed5826d14",
@@ -208,24 +208,25 @@
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
         "issueNumber": "={{ $json.number }}",
-        "body": "[FACTORY-STATUS] Task is ready for implementation. Please start the coding agent manually."
+        "body": "={{ \"[FACTORY-STATUS] Task started automatically by the Python runner.\\n\\nRunner task ID: \" + $('Start runner task').first().json.task_id }}"
       },
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        1568,
+        2096,
         -96
       ],
       "id": "ef646544-1f8c-430e-9694-4b962865e99c",
       "name": "Post build notification",
       "webhookId": "b067fa34-5640-4370-b4ab-ade57dbb3021",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
       "credentials": {
         "githubApi": {
           "id": "CLtDDyvjWdwwZjb8",
           "name": "GitHub account"
         }
-      },
-      "onError": "continueErrorOutput"
+      }
     },
     {
       "parameters": {
@@ -255,7 +256,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        896,
+        752,
         -96
       ],
       "id": "49d370d0-be60-43bd-9bf2-2dc86be06ef1",
@@ -290,8 +291,8 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        1792,
-        0
+        2320,
+        -96
       ],
       "id": "c3086861-9281-4312-af0d-1466c771c5ce",
       "name": "Mark build as stuck",
@@ -326,8 +327,8 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        2016,
-        0
+        2544,
+        -96
       ],
       "id": "7bd18918-8d03-4434-a3d9-54b01252d396",
       "name": "Post build error",
@@ -338,6 +339,90 @@
           "name": "GitHub account"
         }
       }
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/health",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -144,
+        -96
+      ],
+      "id": "00e9700e-2ebd-4e27-9cc2-dce84fc7cdde",
+      "name": "Check runner health",
+      "retryOnFail": false,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.comments_url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        -96
+      ],
+      "id": "b2ec21b2-37b3-4834-b0d4-792f40f50ac3",
+      "name": "Get approved task comments",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $('Select next task').first().json;\n\nconst comments = $input.all().flatMap(item =>\n    Array.isArray(item.json) ? item.json : [item.json]\n);\n\nconst specifications = comments.filter(comment =>\n    comment.user?.login === \"Issa1011\" &&\n    comment.body?.startsWith(\"[AI-SPECIFICATION]\")\n);\n\nconst latest = specifications.sort((a, b) => b.id - a.id)[0];\n\nif (!latest) {\n    throw new Error(\"No approved specification found\");\n}\n\nreturn [{\n    json: {\n        issue_number: task.number,\n        title: task.title,\n        specification: latest.body.replace(\"[AI-SPECIFICATION]\", \"\").trim()\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        -96
+      ],
+      "id": "4ab1730f-49d3-4a5d-8232-e79869f0a8ac",
+      "name": "Find approved specification"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { issue_number: $json.issue_number, title: $json.title, specification: $json.specification } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1648,
+        -96
+      ],
+      "id": "91143031-a3e7-470b-99ca-be9b296043bc",
+      "name": "Start runner task",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -346,7 +431,7 @@
       "main": [
         [
           {
-            "node": "Get approved tasks",
+            "node": "Check runner health",
             "type": "main",
             "index": 0
           }
@@ -390,7 +475,7 @@
       "main": [
         [
           {
-            "node": "Set status to building",
+            "node": "Get approved task comments",
             "type": "main",
             "index": 0
           }
@@ -422,13 +507,7 @@
     "Post build notification": {
       "main": [
         [],
-        [
-          {
-            "node": "Mark build as stuck",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "Mark build as stuck": {
@@ -436,6 +515,50 @@
         [
           {
             "node": "Post build error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check runner health": {
+      "main": [
+        [
+          {
+            "node": "Get approved tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get approved task comments": {
+      "main": [
+        [
+          {
+            "node": "Find approved specification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find approved specification": {
+      "main": [
+        [
+          {
+            "node": "Start runner task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start runner task": {
+      "main": [
+        [
+          {
+            "node": "Set status to building",
             "type": "main",
             "index": 0
           }
@@ -449,7 +572,7 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "9bca1e7a-7f74-47fb-ab84-6fba25d6a8f8",
+  "versionId": "05cd27b9-60c6-4016-a144-4162a1c80650",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"

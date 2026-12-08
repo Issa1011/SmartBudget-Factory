@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "question",
+        "failed"
+      ]
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "outcome",
+    "message"
+  ],
+  "additionalProperties": false
+}

@@ -62,7 +62,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\n\nconst latest = new Map();\n\nfor (const [index, item] of items.entries()) {\n\n  const branch = item.json.head?.ref;\n\n  if (!/^issue-\\d+$/.test(branch)) continue;\n\n  if (item.json.head?.repo?.full_name !== \"Issa1011/SmartBudget-Factory\" || item.json.base?.ref !== \"main\") continue;\n\n  const issueNumber = Number(branch.split(\"-\")[1]);\n\n  if (!latest.has(issueNumber) || item.json.number > latest.get(issueNumber).json.number) {\n\n    latest.set(issueNumber, { json: { ...item.json, issueNumber }, pairedItem: { item: index } });\n\n  }\n\n}\n\nreturn [...latest.values()];"
+        "jsCode": "const items = $input.all();\n\nconst latest = new Map();\n\nfor (const [index, item] of items.entries()) {\n\n  const branch = item.json.head?.ref;\n\n  if (item.json.title === \"Test closed pull request handling\") continue;\n\n  if (!/^issue-\\d+$/.test(branch)) continue;\n\n  if (item.json.head?.repo?.full_name !== \"Issa1011/SmartBudget-Factory\" || item.json.base?.ref !== \"main\") continue;\n\n  const issueNumber = Number(branch.split(\"-\")[1]);\n\n  if (!latest.has(issueNumber) || item.json.number > latest.get(issueNumber).json.number) {\n\n    latest.set(issueNumber, { json: { ...item.json, issueNumber }, pairedItem: { item: index } });\n\n  }\n\n}\n\nreturn [...latest.values()];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -698,13 +698,13 @@
       ]
     }
   },
-  "active": true,
+  "active": false,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "cd3d2929-24d3-44a8-afa5-243e737b12bf",
+  "versionId": "fed86426-a87c-4d4d-86b9-d0420cfb6847",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"
