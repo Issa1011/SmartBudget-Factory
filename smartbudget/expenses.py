@@ -1,10 +1,10 @@
 """Validate expenses and store them in a local SQLite database."""
 
 from contextlib import closing
-from datetime import date
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import sqlite3
+
+from smartbudget.validation import validate_registration
 
 
 DATABASE_PATH = Path(__file__).with_name("db.sqlite3")
@@ -25,27 +25,14 @@ def initialize_database(database_path=DATABASE_PATH):
 
 def register_expense(amount, expense_date, category, database_path=DATABASE_PATH):
     """Validate all fields before inserting; raise ValueError for invalid input."""
-    try:
-        number = Decimal(str(amount).strip())
-    except InvalidOperation:
-        raise ValueError("Amount must be a positive number.") from None
-    if not number.is_finite() or number <= 0:
-        raise ValueError("Amount must be a positive number.")
-
-    try:
-        valid_date = date.fromisoformat(str(expense_date))
-    except ValueError:
-        raise ValueError("Date must be a valid date (YYYY-MM-DD).") from None
-
-    if not isinstance(category, str) or not category.strip():
-        raise ValueError("Category must not be empty.")
+    fields = validate_registration(amount, expense_date, category)
 
     with closing(sqlite3.connect(database_path)) as connection:
         with connection:
             # Decimal text preserves the entered value without float rounding.
             connection.execute(
                 "INSERT INTO expenses (amount, date, category) VALUES (?, ?, ?)",
-                (str(number), valid_date.isoformat(), category.strip()),
+                fields,
             )
 
 

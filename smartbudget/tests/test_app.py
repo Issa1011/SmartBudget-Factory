@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from smartbudget import expenses
+from smartbudget import expenses, income
 
 
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
@@ -18,6 +18,10 @@ def app(monkeypatch, tmp_path):
     for name in ("initialize_database", "register_expense", "list_expenses"):
         monkeypatch.setattr(
             expenses, name, partial(getattr(expenses, name), database_path=database)
+        )
+    for name in ("initialize_database", "register_income", "list_income"):
+        monkeypatch.setattr(
+            income, name, partial(getattr(income, name), database_path=database)
         )
     # Allow time for Streamlit's first dataframe dependency imports.
     return AppTest.from_file(str(APP_PATH), default_timeout=15).run()
@@ -62,4 +66,41 @@ def test_invalid_form_shows_error_without_saving(app, amount, category, expense_
     assert error in app.error[0].value
     assert not app.success
     assert expenses.list_expenses() == []
+    assert not app.dataframe
+
+
+def submit_income(app, amount, category, income_date):
+    app.text_input[2].set_value(amount)
+    app.date_input[1].set_value(income_date)
+    app.text_input[3].set_value(category)
+    app.button[1].click().run()
+    assert not app.exception
+
+
+def test_income_registration_and_persistence(app):
+    assert app.info[1].value == "No income registered yet."
+    submit(app)
+    submit_income(app, "1500.25", " Salary ", date(2026, 12, 4))
+
+    expected = [{"Amount": "1500.25", "Date": "2026-12-04", "Category": "Salary"}]
+    assert app.success[0].value == "Income registered."
+    assert app.dataframe[1].value.to_dict("records") == expected
+
+    fresh_app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+    assert not fresh_app.exception
+    assert fresh_app.dataframe[0].value.to_dict("records") == [
+        {"Amount": "12.50", "Date": "2026-12-04", "Category": "Food"}
+    ]
+    assert fresh_app.dataframe[1].value.to_dict("records") == expected
+
+
+@pytest.mark.parametrize("amount,category,income_date,error", [
+    ("Infinity", "Salary", date(2026, 12, 4), "Amount"),
+    ("10", "Salary", None, "Date"),
+    ("10", "   ", date(2026, 12, 4), "Category"),
+])
+def test_invalid_income_is_not_saved(app, amount, category, income_date, error):
+    submit_income(app, amount, category, income_date)
+    assert error in app.error[0].value
+    assert income.list_income() == []
     assert not app.dataframe
