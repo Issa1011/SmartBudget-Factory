@@ -1,11 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from smartbudget import expenses, income
+from smartbudget import budgets, expenses, income
 
 
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
@@ -22,6 +22,10 @@ def app(monkeypatch, tmp_path):
     for name in ("initialize_database", "register_income", "list_income"):
         monkeypatch.setattr(
             income, name, partial(getattr(income, name), database_path=database)
+        )
+    for name in ("save_budget", "monthly_totals"):
+        monkeypatch.setattr(
+            budgets, name, partial(getattr(budgets, name), database_path=database)
         )
     # Allow time for Streamlit's first dataframe dependency imports.
     return AppTest.from_file(str(APP_PATH), default_timeout=15).run()
@@ -104,3 +108,39 @@ def test_invalid_income_is_not_saved(app, amount, category, income_date, error):
     assert error in app.error[0].value
     assert income.list_income() == []
     assert not app.dataframe
+
+
+def test_monthly_budget_creation_update_and_expense_comparison(app):
+    month = date.today().replace(day=1)
+    last_month = month - timedelta(days=1)
+    budgets.save_budget(last_month, "99")
+    submit(app, "50.00", expense_date=last_month)
+    submit(app, "0.10", expense_date=month)
+    submit(app, "0.20", "Transport", month)
+    submit_income(app, "100.00", "Salary", month)
+
+    def metrics(current_app):
+        return {metric.label: metric.value for metric in current_app.metric}
+
+    assert metrics(app) == {"Monthly expenses": "0.30"}
+    app.text_input[4].set_value("0.25")
+    app.button[2].click().run()
+    assert not app.exception
+    assert metrics(app) == {
+        "Monthly expenses": "0.30", "Budget": "0.25", "Over budget": "0.05"
+    }
+
+    app.text_input[4].set_value("0.50")
+    app.button[2].click().run()
+    assert not app.exception
+    fresh_app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+    expected = {
+        "Monthly expenses": "0.30", "Budget": "0.50", "Remaining budget": "0.20"
+    }
+    assert metrics(app) == metrics(fresh_app) == expected
+
+    app.text_input[4].set_value("NaN")
+    app.button[2].click().run()
+    assert "Amount must be a positive number." in [error.value for error in app.error]
+    assert metrics(app) == expected
+    assert str(budgets.monthly_totals(last_month)[0]) == "99"

@@ -1,9 +1,10 @@
 """Run from the repository root: python -m streamlit run smartbudget/app.py."""
 
+from datetime import date
 import sqlite3
 import streamlit as st
 
-from smartbudget import income
+from smartbudget import budgets, income
 from smartbudget.expenses import initialize_database, list_expenses, register_expense
 
 
@@ -11,6 +12,45 @@ def main():
     st.title("SmartBudget")
     show_expenses()
     show_income()
+    show_monthly_budget()
+
+
+def show_monthly_budget():
+    month = date.today().replace(day=1)
+    st.header(f"Monthly budget for {month:%B %Y}")
+
+    try:
+        budget, spent = budgets.monthly_totals(month)
+    except sqlite3.Error:
+        st.error("Could not load the monthly budget. Please try again.")
+        return
+
+    with st.form(f"budget-{month:%Y-%m}"):
+        amount = st.text_input(
+            "Monthly budget amount", value="" if budget is None else format(budget, "f")
+        )
+        submitted = st.form_submit_button(
+            "Create budget" if budget is None else "Update budget"
+        )
+
+    if submitted:
+        try:
+            budgets.save_budget(month, amount)
+        except ValueError as error:
+            st.error(str(error))
+        except sqlite3.Error:
+            st.error("Could not save the monthly budget. Please try again.")
+        else:
+            st.rerun()
+
+    st.metric("Monthly expenses", format(spent, "f"))
+    if budget is not None:
+        st.metric("Budget", format(budget, "f"))
+        remaining = budget - spent
+        if remaining < 0:
+            st.metric("Over budget", format(-remaining, "f"))
+        else:
+            st.metric("Remaining budget", format(remaining, "f"))
 
 
 def show_expenses():
