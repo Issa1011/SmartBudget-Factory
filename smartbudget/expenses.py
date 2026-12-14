@@ -21,6 +21,15 @@ def initialize_database(database_path=DATABASE_PATH):
                     category TEXT NOT NULL
                 )
             """)
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS expenses_date ON expenses (date)"
+            )
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS monthly_budgets (
+                    month TEXT PRIMARY KEY NOT NULL,
+                    amount TEXT NOT NULL
+                )
+            """)
 
 
 def register_expense(amount, expense_date, category, database_path=DATABASE_PATH):
