@@ -435,7 +435,13 @@
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
         "issueNumber": "={{ $('Route runner result').item.json.issue_number }}",
-        "editFields": {}
+        "editFields": {
+          "labels": [
+            {
+              "label": "Waiting for you"
+            }
+          ]
+        }
       },
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
@@ -755,7 +761,7 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "3ead0b53-7590-4ad9-94c7-e262440b1367",
+  "versionId": "6c9fde6e-7a05-4f4d-ab56-12268bca4dbd",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"

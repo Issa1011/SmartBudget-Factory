@@ -16,7 +16,7 @@
       "typeVersion": 1.4,
       "position": [
         -368,
-        -96
+        0
       ],
       "id": "e196d840-08e5-4d08-b591-dcc2e6bf97c4",
       "name": "Schedule Trigger"
@@ -177,7 +177,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        1872,
+        2544,
         -96
       ],
       "id": "687a3aa6-c8c3-4139-9d30-b78ed5826d14",
@@ -213,7 +213,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        2096,
+        2768,
         -96
       ],
       "id": "ef646544-1f8c-430e-9694-4b962865e99c",
@@ -291,8 +291,8 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        2320,
-        -96
+        -368,
+        320
       ],
       "id": "c3086861-9281-4312-af0d-1466c771c5ce",
       "name": "Mark build as stuck",
@@ -327,8 +327,8 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        2544,
-        -96
+        -144,
+        320
       ],
       "id": "7bd18918-8d03-4434-a3d9-54b01252d396",
       "name": "Post build error",
@@ -351,7 +351,7 @@
       "typeVersion": 4.5,
       "position": [
         -144,
-        -96
+        0
       ],
       "id": "00e9700e-2ebd-4e27-9cc2-dce84fc7cdde",
       "name": "Check runner health",
@@ -406,13 +406,13 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { issue_number: $json.issue_number, title: $json.title, specification: $json.specification } }}",
+        "jsonBody": "={{ $json }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1648,
+        2320,
         -96
       ],
       "id": "91143031-a3e7-470b-99ca-be9b296043bc",
@@ -423,6 +423,205 @@
           "name": "SmartBudget Runner API"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4e9ca30d-3685-49a2-a574-18c025450fbc",
+              "leftValue": "={{ $json.user.login}}",
+              "rightValue": "Issa1011",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        304,
+        96
+      ],
+      "id": "976615b4-1fdb-48cd-93a1-27daf8e397d5",
+      "name": "Verify waiting task owner"
+    },
+    {
+      "parameters": {
+        "resource": "repository",
+        "owner": {
+          "__rl": true,
+          "value": "Issa1011",
+          "mode": "list",
+          "cachedResultName": "Issa1011",
+          "cachedResultUrl": "https://github.com/Issa1011"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "SmartBudget-Factory",
+          "mode": "list",
+          "cachedResultName": "SmartBudget-Factory",
+          "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
+        },
+        "returnAll": true,
+        "getRepositoryIssuesFilters": {
+          "labels": "Waiting for you",
+          "state": "open"
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        80,
+        96
+      ],
+      "id": "2cdfc836-15d4-4b47-9ca9-28762cb8e4ed",
+      "name": "Get tasks waiting for owner",
+      "webhookId": "7f3f82c3-c56e-4c8e-99b6-9d32cc5fad3c",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.comments_url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        528,
+        96
+      ],
+      "id": "6ceedeaf-7282-4934-936e-7fe5b6121adf",
+      "name": "Get waiting task comments",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const comments = $input.all().flatMap(item =>\n  Array.isArray(item.json) ? item.json : [item.json]\n);\n\nconst results = [];\n\nfor (const url of new Set(comments.map(c => c.issue_url))) {\n  const group = comments.filter(c => c.issue_url === url);\n\n  const questions = group.filter(c =>\n    c.user?.login === \"Issa1011\" &&\n    c.body?.startsWith(\"[FACTORY-QUESTION]\")\n  );\n\n  const latestQuestion = questions.sort((a, b) => b.id - a.id)[0];\n\n  if (!latestQuestion) continue;\n\n  const match = latestQuestion.body.match(/Runner task ID:\\s*(\\S+)/);\n\n  if (!match) continue;\n\n  const answers = group.filter(c =>\n    c.user?.login === \"Issa1011\" &&\n    c.id > latestQuestion.id &&\n    c.body?.trim() &&\n    !c.body.startsWith(\"[FACTORY-\") &&\n    !c.body.startsWith(\"[AI-SPECIFICATION]\")\n  );\n\n  if (answers.length === 0) continue;\n\n  results.push({\n    json: {\n      issue_number: Number(url.split(\"/\").pop()),\n      previous_task_id: match[1],\n      owner_answer: answers\n        .sort((a, b) => a.id - b.id)\n        .map(c => c.body)\n        .join(\"\\n\\n\")\n    }\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        96
+      ],
+      "id": "845ac342-ac3f-4384-8cd0-aa16826c20b1",
+      "name": "Find owner answer"
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Issa1011",
+          "mode": "list",
+          "cachedResultName": "Issa1011",
+          "cachedResultUrl": "https://github.com/Issa1011"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "SmartBudget-Factory",
+          "mode": "list",
+          "cachedResultName": "SmartBudget-Factory",
+          "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
+        },
+        "issueNumber": "={{ $json.issue_number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Approved"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        976,
+        96
+      ],
+      "id": "787aa483-1af9-4116-b650-b49d635539bd",
+      "name": "Return task to approved",
+      "webhookId": "d64122c6-86aa-4581-893b-2307f18f2080",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1648,
+        -96
+      ],
+      "id": "2d87acd9-4388-4450-bf08-b8a44966378e",
+      "name": "Get runner task history",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $('Find approved specification').first().json;\n\nconst history = $input.all().flatMap(item =>\n  Array.isArray(item.json) ? item.json : [item.json]\n);\n\nconst previousTasks = history.filter(t =>\n  t.issue_number === task.issue_number\n);\n\nconst latest = previousTasks.sort((a, b) =>\n  new Date(b.finished_at || b.started_at || 0) -\n  new Date(a.finished_at || a.started_at || 0)\n)[0];\n\nif (!latest) {\n  return [{ json: { ...task, resume: false } }];\n}\n\nif (\n  latest.status === \"waiting_for_you\" &&\n  !latest.resumed_by\n) {\n  return [{\n    json: {\n      ...task,\n      specification: latest.specification,\n      title: latest.title,\n      resume: true,\n      previous_task_id: latest.task_id\n    }\n  }];\n}\n\nreturn [];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        -96
+      ],
+      "id": "91bb5c7b-b216-469c-8375-3e46e84d7cbe",
+      "name": "Identify previous runner task"
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $input.first().json;\n\nconst request = {\n  issue_number: task.issue_number,\n  title: task.title,\n  specification: task.specification\n};\n\nif (!task.resume) {\n  return [{ json: request }];\n}\n\nconst comments = $('Get approved task comments').all()\n  .flatMap(item =>\n    Array.isArray(item.json) ? item.json : [item.json]\n  );\n\nconst question = comments.filter(c =>\n  c.user?.login === \"Issa1011\" &&\n  c.body?.startsWith(\"[FACTORY-QUESTION]\") &&\n  c.body.includes(\"Runner task ID: \" + task.previous_task_id)\n).sort((a, b) => b.id - a.id)[0];\n\nif (!question) return [];\n\nconst answers = comments.filter(c =>\n  c.user?.login === \"Issa1011\" &&\n  c.id > question.id &&\n  c.body?.trim() &&\n  !c.body.startsWith(\"[FACTORY-\") &&\n  !c.body.startsWith(\"[AI-SPECIFICATION]\")\n);\n\nif (answers.length === 0) return [];\n\nrequest.previous_task_id = task.previous_task_id;\nrequest.owner_answer = answers\n  .sort((a, b) => a.id - b.id)\n  .map(c => c.body)\n  .join(\"\\n\\n\");\n\nreturn [{ json: request }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2096,
+        -96
+      ],
+      "id": "eb5c5bae-ace1-46f2-aaa0-92c82ab754dc",
+      "name": "Prepare runner request"
     }
   ],
   "pinData": {},
@@ -528,6 +727,11 @@
             "node": "Get approved tasks",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Get tasks waiting for owner",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -547,7 +751,7 @@
       "main": [
         [
           {
-            "node": "Start runner task",
+            "node": "Get runner task history",
             "type": "main",
             "index": 0
           }
@@ -564,6 +768,83 @@
           }
         ]
       ]
+    },
+    "Get tasks waiting for owner": {
+      "main": [
+        [
+          {
+            "node": "Verify waiting task owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify waiting task owner": {
+      "main": [
+        [
+          {
+            "node": "Get waiting task comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get waiting task comments": {
+      "main": [
+        [
+          {
+            "node": "Find owner answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find owner answer": {
+      "main": [
+        [
+          {
+            "node": "Return task to approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get runner task history": {
+      "main": [
+        [
+          {
+            "node": "Identify previous runner task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify previous runner task": {
+      "main": [
+        [
+          {
+            "node": "Prepare runner request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare runner request": {
+      "main": [
+        [
+          {
+            "node": "Start runner task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -572,7 +853,7 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "05cd27b9-60c6-4016-a144-4162a1c80650",
+  "versionId": "328af410-05a4-4db0-8303-b3a8a08eb4b7",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"
