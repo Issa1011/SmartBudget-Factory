@@ -1,6 +1,7 @@
 """Run from the repository root: python -m streamlit run smartbudget/app.py."""
 
 from datetime import date
+from decimal import Decimal
 import sqlite3
 import streamlit as st
 
@@ -10,9 +11,32 @@ from smartbudget.expenses import initialize_database, list_expenses, register_ex
 
 def main():
     st.title("SmartBudget")
-    show_expenses()
-    show_income()
+    overview = st.container()
+    expenses = show_expenses()
+    entries = show_income()
+    if expenses is not None and entries is not None:
+        with overview:
+            show_overview(entries, expenses)
     show_monthly_budget()
+
+
+def show_overview(entries, expenses):
+    today = date.today()
+    prefix = today.strftime("%Y-%m-")
+
+    def total(rows):
+        return sum(
+            (Decimal(row["amount"]) for row in rows if row["date"].startswith(prefix)),
+            Decimal("0.00"),
+        )
+
+    earned = total(entries)
+    spent = total(expenses)
+    st.header(f"Financial overview for {today:%B %Y}")
+    income_column, expense_column, balance_column = st.columns(3)
+    income_column.metric("Total income", format(earned, "f"))
+    expense_column.metric("Total expenses", format(spent, "f"))
+    balance_column.metric("Remaining balance", format(earned - spent, "f"))
 
 
 def show_monthly_budget():
@@ -92,6 +116,7 @@ def show_expenses():
         )
     else:
         st.info("No expenses registered yet.")
+    return expenses
 
 
 def show_income():
@@ -133,6 +158,7 @@ def show_income():
         )
     else:
         st.info("No income registered yet.")
+    return entries
 
 
 if __name__ == "__main__":

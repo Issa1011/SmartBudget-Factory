@@ -120,7 +120,11 @@ def test_monthly_budget_creation_update_and_expense_comparison(app):
     submit_income(app, "100.00", "Salary", month)
 
     def metrics(current_app):
-        return {metric.label: metric.value for metric in current_app.metric}
+        values = {metric.label: metric.value for metric in current_app.metric}
+        assert values.pop("Total income") == "100.00"
+        assert values.pop("Total expenses") == "0.30"
+        assert values.pop("Remaining balance") == "99.70"
+        return values
 
     assert metrics(app) == {"Monthly expenses": "0.30"}
     app.text_input[4].set_value("0.25")
@@ -144,3 +148,24 @@ def test_monthly_budget_creation_update_and_expense_comparison(app):
     assert "Amount must be a positive number." in [error.value for error in app.error]
     assert metrics(app) == expected
     assert str(budgets.monthly_totals(last_month)[0]) == "99"
+
+
+def test_overview_updates_on_submission_and_excludes_other_months(app):
+    month = date.today().replace(day=1)
+
+    def check(earned, spent, balance):
+        values = {metric.label: metric.value for metric in app.metric}
+        assert values["Total income"] == earned
+        assert values["Total expenses"] == spent
+        assert values["Remaining balance"] == balance
+
+    check("0.00", "0.00", "0.00")
+    submit_income(app, "50", "Salary", month - timedelta(days=1))
+    submit(app, "25", expense_date=month + timedelta(days=31))
+    check("0.00", "0.00", "0.00")
+    submit(app, "12.50", expense_date=month)
+    check("0.00", "12.50", "-12.50")
+    submit_income(app, "20.10", "Salary", month)
+    check("20.10", "12.50", "7.60")
+    submit_income(app, "0.20", "Interest", month)
+    check("20.30", "12.50", "7.80")
