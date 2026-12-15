@@ -30,6 +30,13 @@ def initialize_database(database_path=DATABASE_PATH):
                     amount TEXT NOT NULL
                 )
             """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS savings_goal (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    target TEXT NOT NULL,
+                    saved TEXT NOT NULL
+                )
+            """)
 
 
 def register_expense(amount, expense_date, category, database_path=DATABASE_PATH):

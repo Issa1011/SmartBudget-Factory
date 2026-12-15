@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from smartbudget import budgets, expenses, income
+from smartbudget import budgets, expenses, income, savings
 
 
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
@@ -27,6 +27,10 @@ def app(monkeypatch, tmp_path):
     for name in ("save_budget", "monthly_totals"):
         monkeypatch.setattr(
             budgets, name, partial(getattr(budgets, name), database_path=database)
+        )
+    for name in ("load_goal", "save_goal"):
+        monkeypatch.setattr(
+            savings, name, partial(getattr(savings, name), database_path=database)
         )
     # Allow time for Streamlit's first dataframe dependency imports.
     return AppTest.from_file(str(APP_PATH), default_timeout=15).run()
@@ -194,3 +198,37 @@ def test_current_month_overview_persists_across_sessions(app):
     check_overview(app)
     fresh_app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
     check_overview(fresh_app)
+
+
+def test_savings_goal_creation_update_and_persistence(app):
+    def metrics(session):
+        assert not session.exception
+        return [metric.value for metric in session.metric][-4:]
+
+    app.text_input[5].set_value("100")
+    app.button[3].click().run()
+    assert metrics(app) == ["100", "0.00", "100.00", "0.00%"]
+
+    app.text_input[6].set_value("25.50")
+    app.button[3].click().run()
+    assert metrics(app) == ["100", "25.50", "74.50", "25.50%"]
+
+    app.text_input[5].set_value("20")
+    app.button[3].click().run()
+    fresh = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+    assert metrics(app) == metrics(fresh) == ["20", "25.50", "0.00", "127.50%"]
+
+
+@pytest.mark.parametrize("target,saved", [
+    ("0", "0"), ("-1", "0"), ("", "0"), ("NaN", "0"),
+    ("20", "-1"), ("20", "Infinity"), ("20", "abc"), ("20", ""),
+])
+def test_invalid_goal_keeps_previous_values(app, target, saved):
+    savings.save_goal("100", "10")
+    app.run()
+    app.text_input[5].set_value(target)
+    app.text_input[6].set_value(saved)
+    app.button[3].click().run()
+    assert not app.exception
+    assert app.error
+    assert savings.load_goal() == (100, 10)
