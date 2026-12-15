@@ -1,3 +1,4 @@
+from calendar import monthrange
 from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
@@ -120,7 +121,11 @@ def test_monthly_budget_creation_update_and_expense_comparison(app):
     submit_income(app, "100.00", "Salary", month)
 
     def metrics(current_app):
-        return {metric.label: metric.value for metric in current_app.metric}
+        values = {metric.label: metric.value for metric in current_app.metric}
+        assert values.pop("Total income") == "100.00"
+        assert values.pop("Total expenses") == "0.30"
+        assert values.pop("Remaining balance") == "99.70"
+        return values
 
     assert metrics(app) == {"Monthly expenses": "0.30"}
     app.text_input[4].set_value("0.25")
@@ -144,3 +149,48 @@ def test_monthly_budget_creation_update_and_expense_comparison(app):
     assert "Amount must be a positive number." in [error.value for error in app.error]
     assert metrics(app) == expected
     assert str(budgets.monthly_totals(last_month)[0]) == "99"
+
+
+def test_overview_updates_on_submission_and_excludes_other_months(app):
+    month = date.today().replace(day=1)
+
+    def check(earned, spent, balance):
+        values = {metric.label: metric.value for metric in app.metric}
+        assert values["Total income"] == earned
+        assert values["Total expenses"] == spent
+        assert values["Remaining balance"] == balance
+
+    check("0.00", "0.00", "0.00")
+    submit_income(app, "50", "Salary", month - timedelta(days=1))
+    submit(app, "25", expense_date=month + timedelta(days=31))
+    check("0.00", "0.00", "0.00")
+    submit(app, "12.50", expense_date=month)
+    check("0.00", "12.50", "-12.50")
+    submit_income(app, "20.10", "Salary", month)
+    check("20.10", "12.50", "7.60")
+    submit_income(app, "0.20", "Interest", month)
+    check("20.30", "12.50", "7.80")
+
+
+def test_current_month_overview_persists_across_sessions(app):
+    first = date.today().replace(day=1)
+    last = first.replace(day=monthrange(first.year, first.month)[1])
+    for outside in (first - timedelta(days=1), last + timedelta(days=1)):
+        submit_income(app, "50.00", "Salary", outside)
+        submit(app, "25.00", expense_date=outside)
+
+    submit_income(app, "20.10", "Salary", first)
+    submit(app, "12.50", expense_date=first)
+    submit_income(app, "0.20", "Interest", last)
+    submit(app, "1.30", expense_date=last)
+
+    def check_overview(session):
+        assert not session.exception
+        values = {metric.label: metric.value for metric in session.metric}
+        assert values["Total income"] == "20.30"
+        assert values["Total expenses"] == "13.80"
+        assert values["Remaining balance"] == "6.50"
+
+    check_overview(app)
+    fresh_app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+    check_overview(fresh_app)
