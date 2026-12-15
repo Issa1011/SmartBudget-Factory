@@ -5,7 +5,7 @@ from decimal import Decimal
 import sqlite3
 import streamlit as st
 
-from smartbudget import budgets, income
+from smartbudget import budgets, income, savings
 from smartbudget.expenses import initialize_database, list_expenses, register_expense
 
 
@@ -18,6 +18,45 @@ def main():
         with overview:
             show_overview(entries, expenses)
     show_monthly_budget()
+    show_savings_goal()
+
+
+def show_savings_goal():
+    st.header("Savings goal")
+    try:
+        goal = savings.load_goal()
+    except sqlite3.Error:
+        st.error("Could not load the savings goal. Please try again.")
+        return
+
+    with st.form("savings-goal"):
+        target_input = st.text_input(
+            "Target amount", format(goal[0], "f") if goal else ""
+        )
+        saved_input = st.text_input(
+            "Current saved amount", format(goal[1], "f") if goal else "0.00"
+        )
+        submitted = st.form_submit_button(
+            "Update savings goal" if goal else "Create savings goal"
+        )
+
+    if submitted:
+        try:
+            savings.save_goal(target_input, saved_input)
+        except ValueError as error:
+            st.error(str(error))
+        except sqlite3.Error:
+            st.error("Could not save the savings goal. Please try again.")
+        else:
+            st.rerun()
+
+    if goal:
+        target, saved = goal
+        remaining = max(target - saved, Decimal("0.00"))
+        st.metric("Target amount", format(target, "f"))
+        st.metric("Current saved amount", format(saved, "f"))
+        st.metric("Remaining amount", format(remaining, "f"))
+        st.metric("Progress", f"{saved / target:.2%}")
 
 
 def show_overview(entries, expenses):
