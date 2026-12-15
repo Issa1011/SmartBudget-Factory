@@ -1,3 +1,4 @@
+from calendar import monthrange
 from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
@@ -169,3 +170,27 @@ def test_overview_updates_on_submission_and_excludes_other_months(app):
     check("20.10", "12.50", "7.60")
     submit_income(app, "0.20", "Interest", month)
     check("20.30", "12.50", "7.80")
+
+
+def test_current_month_overview_persists_across_sessions(app):
+    first = date.today().replace(day=1)
+    last = first.replace(day=monthrange(first.year, first.month)[1])
+    for outside in (first - timedelta(days=1), last + timedelta(days=1)):
+        submit_income(app, "50.00", "Salary", outside)
+        submit(app, "25.00", expense_date=outside)
+
+    submit_income(app, "20.10", "Salary", first)
+    submit(app, "12.50", expense_date=first)
+    submit_income(app, "0.20", "Interest", last)
+    submit(app, "1.30", expense_date=last)
+
+    def check_overview(session):
+        assert not session.exception
+        values = {metric.label: metric.value for metric in session.metric}
+        assert values["Total income"] == "20.30"
+        assert values["Total expenses"] == "13.80"
+        assert values["Remaining balance"] == "6.50"
+
+    check_overview(app)
+    fresh_app = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+    check_overview(fresh_app)
