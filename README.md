@@ -118,9 +118,10 @@ not backfilled or reopened. See [AI-review tests and limits](docs/ai-review.md).
 
 ## Advanced: Flagged and metrics
 
-The factory adds `Flagged` to a PR and its issue when existing tests or `.github/`
-change, with a warning that tests may pass because the agent changed them. New
-tests alone do not trigger it. Status changes preserve this supplementary label;
+The factory adds `Flagged` to a PR and its issue when existing tests, any
+`conftest.py` or `.github/` change, with a warning comment and a warning section
+listing the flagged files in the PR description: tests may pass because the agent
+changed them. New tests alone do not trigger it. Status changes preserve this supplementary label;
 the owner retains the final decision.
 
 A small persistent SQLite ledger counts Done/first-run tasks, coding-agent
@@ -129,7 +130,13 @@ delivery is deduplicated. Show the overview with:
 
 ```sh
 .venv/bin/python factory/runner/metrics.py
+.venv/bin/python factory/runner/metrics.py --write-docs   # needs gh auth; read-only
 ```
+
+`--write-docs` reads label events with `gh api` and writes [docs/metrics.md](docs/metrics.md)
+and `docs/metrics.json`: per-task Approved → first Your QA and Approved → Done
+times with median and mean. Answers to agent questions are shown separately and
+do not count as an extra Building attempt for first-run success.
 
 See [group-1 design, historical evidence, tests and limits](docs/advanced-group1.md)
 for the one-time historical import, metric definitions and missing-data markers.

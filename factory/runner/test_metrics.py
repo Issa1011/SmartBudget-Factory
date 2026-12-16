@@ -54,7 +54,20 @@ class MetricsTests(TestCase):
             self.assertEqual(data['totals'][key]['known'], 1, key)
         self.assertEqual(data['done_first_run'], 0)
         self.assertEqual(data['first_run_unknown'], [])
+        self.assertEqual(data['totals']['attempts']['known'], 3)
+        self.assertEqual(data['totals']['answers']['known'], 1)
         self.assertEqual(data['totals']['runtime_seconds']['known'], 240)
+
+    def test_answer_to_question_keeps_first_run(self):
+        for i, (kind, status) in enumerate([('initial', 'waiting_for_you'), ('answer', 'completed')]):
+            metrics.record_task({**self.task, 'task_id': str(i), 'request_id': str(i),
+                                 'status': status, 'attempt_kind': kind})
+        metrics.record_event(dict(event_id='done', issue_number=9001, kind='done'))
+        data = metrics.report()
+        self.assertEqual(data['done_first_run'], 1)
+        self.assertEqual(data['tasks'][0]['known']['attempts'], 1)
+        self.assertEqual(data['tasks'][0]['known']['answers'], 1)
+        self.assertEqual(data['tasks'][0]['known']['questions'], 1)
 
     def test_history_import_is_repeatable_and_keeps_unknowns(self):
         history = json.loads((Path(__file__).parents[1] / 'metrics-history.json').read_text())
@@ -64,7 +77,9 @@ class MetricsTests(TestCase):
         self.assertEqual(metrics.report(), first)
         self.assertEqual(first['tasks_done'], 5)
         self.assertEqual(first['done_first_run'], 1)
-        self.assertEqual(first['first_run_unknown'], [2, 3])
+        # #7: the answer no longer counts as a second try, and its attempt history is incomplete.
+        self.assertEqual(first['first_run_unknown'], [2, 3, 7])
+        self.assertEqual(first['totals']['answers']['known'], 1)
         self.assertEqual(first['totals']['questions']['known'], 1)
         self.assertEqual(first['totals']['stuck']['known'], 5)
         self.assertEqual(first['totals']['runtime_seconds']['missing_issues'], [2, 3, 7])

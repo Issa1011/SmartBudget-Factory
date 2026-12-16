@@ -1,0 +1,215 @@
+{
+  "generated_at": "2026-12-17T00:47:04+01:00",
+  "repository": "Issa1011/SmartBudget-Factory",
+  "tasks_done": 5,
+  "done_first_run": 1,
+  "first_run_unknown": [
+    2,
+    3,
+    7
+  ],
+  "totals": {
+    "attempts": {
+      "known": 6,
+      "missing_issues": [
+        2,
+        3,
+        7
+      ]
+    },
+    "answers": {
+      "known": 1,
+      "missing_issues": [
+        2,
+        3,
+        7
+      ]
+    },
+    "questions": {
+      "known": 1,
+      "missing_issues": [
+        2,
+        3
+      ]
+    },
+    "stuck": {
+      "known": 5,
+      "missing_issues": []
+    },
+    "retries": {
+      "known": 1,
+      "missing_issues": [
+        2,
+        3,
+        7
+      ]
+    },
+    "qa_iterations": {
+      "known": 1,
+      "missing_issues": [
+        2,
+        3,
+        7
+      ]
+    },
+    "runtime_seconds": {
+      "known": 297.528,
+      "missing_issues": [
+        2,
+        3,
+        7
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "issue_number": 2,
+      "done": true,
+      "first_run": null,
+      "known": {
+        "attempts": 0,
+        "answers": 0,
+        "questions": 0,
+        "stuck": 3,
+        "retries": 0,
+        "qa_iterations": 0,
+        "runtime_seconds": 0
+      },
+      "missing": [
+        "attempts",
+        "answers",
+        "questions",
+        "retries",
+        "qa_iterations",
+        "runtime_seconds"
+      ],
+      "lead_times": {
+        "first_approved_at": "2026-12-02T13:37:46Z",
+        "first_your_qa_at": "2026-12-04T03:38:34Z",
+        "done_at": "2026-12-04T03:53:03Z",
+        "building_labels": 4,
+        "approved_to_first_your_qa_seconds": 136848.0,
+        "approved_to_done_seconds": 137717.0
+      }
+    },
+    {
+      "issue_number": 3,
+      "done": true,
+      "first_run": null,
+      "known": {
+        "attempts": 1,
+        "answers": 0,
+        "questions": 0,
+        "stuck": 1,
+        "retries": 0,
+        "qa_iterations": 0,
+        "runtime_seconds": 0
+      },
+      "missing": [
+        "attempts",
+        "answers",
+        "questions",
+        "retries",
+        "qa_iterations",
+        "runtime_seconds"
+      ],
+      "lead_times": {
+        "first_approved_at": "2026-12-02T13:41:25Z",
+        "first_your_qa_at": "2026-12-08T00:43:12Z",
+        "done_at": "2026-12-08T00:51:40Z",
+        "building_labels": 2,
+        "approved_to_first_your_qa_seconds": 471707.0,
+        "approved_to_done_seconds": 472215.0
+      }
+    },
+    {
+      "issue_number": 7,
+      "done": true,
+      "first_run": null,
+      "known": {
+        "attempts": 1,
+        "answers": 1,
+        "questions": 1,
+        "stuck": 0,
+        "retries": 0,
+        "qa_iterations": 0,
+        "runtime_seconds": 0
+      },
+      "missing": [
+        "attempts",
+        "answers",
+        "retries",
+        "qa_iterations",
+        "runtime_seconds"
+      ],
+      "lead_times": {
+        "first_approved_at": "2026-12-14T13:40:46Z",
+        "first_your_qa_at": "2026-12-14T14:34:51Z",
+        "done_at": "2026-12-14T14:43:24Z",
+        "building_labels": 2,
+        "approved_to_first_your_qa_seconds": 3245.0,
+        "approved_to_done_seconds": 3758.0
+      }
+    },
+    {
+      "issue_number": 9,
+      "done": true,
+      "first_run": false,
+      "known": {
+        "attempts": 3,
+        "answers": 0,
+        "questions": 0,
+        "stuck": 1,
+        "retries": 1,
+        "qa_iterations": 1,
+        "runtime_seconds": 161.77
+      },
+      "missing": [],
+      "lead_times": {
+        "first_approved_at": "2026-12-15T10:57:14Z",
+        "first_your_qa_at": "2026-12-15T11:02:54Z",
+        "done_at": "2026-12-15T18:57:54Z",
+        "building_labels": 3,
+        "approved_to_first_your_qa_seconds": 340.0,
+        "approved_to_done_seconds": 28840.0
+      }
+    },
+    {
+      "issue_number": 11,
+      "done": true,
+      "first_run": true,
+      "known": {
+        "attempts": 1,
+        "answers": 0,
+        "questions": 0,
+        "stuck": 0,
+        "retries": 0,
+        "qa_iterations": 0,
+        "runtime_seconds": 135.758
+      },
+      "missing": [],
+      "lead_times": {
+        "first_approved_at": "2026-12-15T19:02:40Z",
+        "first_your_qa_at": "2026-12-15T19:06:55Z",
+        "done_at": "2026-12-15T19:14:55Z",
+        "building_labels": 1,
+        "approved_to_first_your_qa_seconds": 255.0,
+        "approved_to_done_seconds": 735.0
+      }
+    }
+  ],
+  "lead_time_summary": {
+    "approved_to_first_your_qa_seconds": {
+      "count": 5,
+      "missing_issues": [],
+      "median": 3245.0,
+      "mean": 122479.0
+    },
+    "approved_to_done_seconds": {
+      "count": 5,
+      "missing_issues": [],
+      "median": 28840.0,
+      "mean": 128653.0
+    }
+  }
+}

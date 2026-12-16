@@ -278,6 +278,10 @@ Done/Stuck-hændelser med `issue_number`, `kind`, stabilt `event_id` og valgfrit
 `occurred_at`. Hændelser giver aldrig godkendelse eller merge.
 
 Kør `python factory/runner/metrics.py` fra repositoryets rod for tekstoversigten.
+`--write-docs` læser label-events med `gh api` (kun læsning) og skriver
+`docs/metrics.md` og `docs/metrics.json` med gennemløbstider (Approved → første
+Your QA og Approved → Done, median og gennemsnit). Svar på agentens spørgsmål
+vises særskilt og tæller ikke som et nyt Building-forsøg.
 Historisk import, tælledefinitioner, ukendte værdier og begrænsninger er beskrevet i
 [Advanced gruppe 1](../../docs/advanced-group1.md). Metrics erstatter ikke den
 midlertidige opgavehistorik eller checkpoints. Stop aldrig aktive opgaver for at

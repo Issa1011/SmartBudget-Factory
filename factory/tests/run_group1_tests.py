@@ -20,10 +20,20 @@ def quality(name, files, flagged):
     assert 'Building' in labels
     warnings = [c for c in state['comments']['9002'] if 'FACTORY-FLAGGED' in c['body']]
     assert len(warnings) == int(flagged), (name, warnings)
+    body = state['prs'][0]['body']
+    assert 'Runner task ID: current' in body, body
+    assert ('<!-- FACTORY-FLAGGED-SECTION -->' in body) == flagged, body
     if flagged:
         assert 'agent may have made the tests pass by changing the tests' in warnings[0]['body']
+        section = body[body.index('<!-- FACTORY-FLAGGED-SECTION -->'):]
+        assert 'may have made the tests pass by changing the tests' in section, section
+        for item in files:
+            if item.get('filename', '').endswith(('conftest.py', 'test_existing.py', 'test_old.py', 'test_last.py')):
+                assert json.dumps(item['filename']) in section, (item, section)
         execute('collect-runner-results')
-        assert len([c for c in api('/state')['comments']['9002'] if 'FACTORY-FLAGGED' in c['body']]) == 1
+        again = api('/state')
+        assert len([c for c in again['comments']['9002'] if 'FACTORY-FLAGGED' in c['body']]) == 1
+        assert again['prs'][0]['body'].count('<!-- FACTORY-FLAGGED-SECTION -->') == 1, again['prs'][0]['body']
     execute('track-pull-requests')
     labels = [x['name'] for x in api('/state')['issues'][0]['labels']]
     assert 'Your QA' in labels and ('Flagged' in labels) == flagged, labels
@@ -38,6 +48,8 @@ cases = [
     ('github-added', [{'filename': '.github/workflows/ci.yml', 'status': 'added'}], True),
     ('github-removed', [{'filename': '.github/CODEOWNERS', 'status': 'removed'}], True),
     ('github-renamed', [{'filename': 'smartbudget/config.yml', 'previous_filename': '.github/config.yml', 'status': 'renamed'}], True),
+    ('conftest-root-added', [{'filename': 'conftest.py', 'status': 'added'}], True),
+    ('conftest-package-modified', [{'filename': 'smartbudget/conftest.py', 'status': 'modified'}], True),
     ('second-page', [{'filename': f'smartbudget/file{i}.py', 'status': 'modified'} for i in range(100)] + [{'filename': 'smartbudget/test_last.py', 'status': 'modified'}], True),
 ]
 for name, files, flagged in cases:

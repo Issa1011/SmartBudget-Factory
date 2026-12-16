@@ -23,6 +23,8 @@ flowchart TD
     N8N -->|Idempotent Done and Stuck events| Runner
     Runner -->|Attempt records, question events and runtime| Metrics[(Persistent metrics SQLite)]
     Metrics --> Overview[CLI overview and authenticated metrics API]
+    GitHub -->|Label events via gh api, read-only| Report[docs/metrics.md and metrics.json]
+    Metrics --> Report
     App[Streamlit SmartBudget] --> DB[(Local SQLite)]
 ```
 

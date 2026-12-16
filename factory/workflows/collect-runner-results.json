@@ -1170,7 +1170,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const groups=new Map();\nfor (const [index,item] of $input.all().entries()) {\n const p=$('Prepare advisory review').itemMatching(index).json;\n if(!groups.has(p.pr_number)) groups.set(p.pr_number,{p,files:[],incomplete:false});\n const g=groups.get(p.pr_number),r=item.json;\n if(r.statusCode!==200 || !Array.isArray(r.body))g.incomplete=true;\n else g.files.push(...r.body);\n}\nconst test=p=>/(^|\\/)(__tests__|tests?|testing)(\\/|$)|(^|\\/)(test_[^/]+|[^/]+_test)\\.[^/]+$|\\.(test|spec)\\.[^/]+$/i.test(p||'');\nconst config=p=>(p||'').startsWith('.github/');\nreturn [...groups.values()].flatMap(({p,files,incomplete})=>{\n incomplete ||= files.length>=3000;\n const flagged=files.filter(f=>config(f.filename)||config(f.previous_filename)||\n   (!['added','copied'].includes(f.status) && test(f.status==='renamed' && f.previous_filename ? f.previous_filename : f.filename)));\n if(!flagged.length&&!incomplete)return [];\n const marker='<!-- FACTORY-FLAGGED commit:'+p.sha+' -->';\n // JSON escaping keeps filenames on one line; no patch contents are published.\n const paths=flagged.slice(0,40).map(f=>'- '+JSON.stringify(f.filename).replace(/</g,'&lt;').replace(/>/g,'&gt;')+' ('+f.status+')').join('\\n');\n const body=marker+'\\n**Flagged — human quality review required.**\\n\\nThe agent may have made the tests pass by changing the tests. Existing test files or .github/ may have changed; passing tests alone are not sufficient evidence. Only the owner decides whether to accept or merge.\\n\\n'+paths+\n  (flagged.length>40?'\\nAdditional flagged paths omitted from this comment.':'')+\n  (incomplete?'\\nQuality inspection incomplete: the file API failed or reached its 3,000-file limit. Review all changes manually.':'');\n return [{json:{...p,marker,warning:body}}];\n});"
+        "jsCode": "const groups=new Map();\nfor (const [index,item] of $input.all().entries()) {\n const p=$('Prepare advisory review').itemMatching(index).json;\n if(!groups.has(p.pr_number)) groups.set(p.pr_number,{p,files:[],incomplete:false});\n const g=groups.get(p.pr_number),r=item.json;\n if(r.statusCode!==200 || !Array.isArray(r.body))g.incomplete=true;\n else g.files.push(...r.body);\n}\nconst test=p=>/(^|\\/)(__tests__|tests?|testing)(\\/|$)|(^|\\/)(test_[^/]+|[^/]+_test)\\.[^/]+$|\\.(test|spec)\\.[^/]+$/i.test(p||'');\n// conftest.py can override fixtures for every test below it, so it is flagged in any location.\nconst config=p=>(p||'').startsWith('.github/')||/(^|\\/)conftest\\.py$/i.test(p||'');\nreturn [...groups.values()].flatMap(({p,files,incomplete})=>{\n incomplete ||= files.length>=3000;\n const flagged=files.filter(f=>config(f.filename)||config(f.previous_filename)||\n   (!['added','copied'].includes(f.status) && test(f.status==='renamed' && f.previous_filename ? f.previous_filename : f.filename)));\n if(!flagged.length&&!incomplete)return [];\n const marker='<!-- FACTORY-FLAGGED commit:'+p.sha+' -->';\n // JSON escaping keeps filenames on one line; no patch contents are published.\n const paths=flagged.slice(0,40).map(f=>'- '+JSON.stringify(f.filename).replace(/</g,'&lt;').replace(/>/g,'&gt;')+' ('+f.status+')').join('\\n');\n const body=marker+'\\n**Flagged — human quality review required.**\\n\\nThe agent may have made the tests pass by changing the tests. Existing test files, conftest.py or .github/ may have changed; passing tests alone are not sufficient evidence. Only the owner decides whether to accept or merge.\\n\\n'+paths+\n  (flagged.length>40?'\\nAdditional flagged paths omitted from this comment.':'')+\n  (incomplete?'\\nQuality inspection incomplete: the file API failed or reached its 3,000-file limit. Review all changes manually.':'');\n // Same file list in the PR description; markers let later runs replace only this section.\n const section='<!-- FACTORY-FLAGGED-SECTION -->\\n### Flagged — human quality review required\\n\\nThe agent may have made the tests pass by changing the tests. Existing test files, conftest.py or .github/ changed in this PR; passing tests alone are not sufficient evidence. Only the owner decides whether to accept or merge.\\n\\n'+paths+\n  (flagged.length>40?'\\nAdditional flagged paths omitted from this description.':'')+\n  (incomplete?'\\nQuality inspection incomplete: the file API failed or reached its 3,000-file limit. Review all changes manually.':'')+\n  '\\n<!-- /FACTORY-FLAGGED-SECTION -->';\n return [{json:{...p,marker,warning:body,section}}];\n});"
       },
       "name": "Evaluate quality changes",
       "id": "bce07768-8382-4852-abbb-172a69908499",
@@ -1351,6 +1351,47 @@
       "position": [
         5152,
         80
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// The PR body was read by Recheck quality head; replace an earlier section, keep all other text.\nreturn $input.all().flatMap((item,index)=>{\n const p=item.json;\n const current=$('Recheck quality head').itemMatching(index).json.body||'';\n const start='<!-- FACTORY-FLAGGED-SECTION -->',end='<!-- /FACTORY-FLAGGED-SECTION -->';\n const from=current.indexOf(start),to=current.indexOf(end,from);\n const parts=from>=0&&to>=0?[current.slice(0,from),current.slice(to+end.length)]:[current];\n const base=parts.map(s=>s.trim()).filter(Boolean).join('\\n\\n');\n const body=(base?base+'\\n\\n':'')+p.section;\n return body===current?[]:[{json:{pr_number:p.pr_number,body},pairedItem:{item:index}}];\n});"
+      },
+      "name": "Prepare flagged PR description",
+      "id": "3f6c2b1e-8a4d-4c57-9e0b-6d2a91f4c7a1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4256,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://api.github.com/repos/Issa1011/SmartBudget-Factory/pulls/'+$json.pr_number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({body:$json.body}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Add warning to PR description",
+      "id": "b8e41d07-25c9-4f3a-a6d1-0c7e5f9283b4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4480,
+        272
       ],
       "credentials": {
         "githubApi": {
@@ -1816,6 +1857,11 @@
             "node": "Flag pull request",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Prepare flagged PR description",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -1858,6 +1904,17 @@
         [
           {
             "node": "Post quality warning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare flagged PR description": {
+      "main": [
+        [
+          {
+            "node": "Add warning to PR description",
             "type": "main",
             "index": 0
           }
