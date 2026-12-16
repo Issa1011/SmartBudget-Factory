@@ -220,7 +220,8 @@ Codex og ændrer ikke GitHub-repositoryet.
 
 - `request_id`: en stabil reference til godkendelsen/ejerkommentaren. Gentagelse
   med samme body returnerer samme task med HTTP 200; en ændret body med samme ID
-  giver 409. Beskyttelsen gælder, så længe runnerens hukommelse bevares.
+  giver 409. Efter genstart afvises et allerede registreret request-ID med 409; den
+  tidligere kørsel må gennemgås manuelt, da metrics ikke gendanner workspaces.
 - `previous_task_id` for en `completed` opgave sammen med `owner_answer`:
   en ny QA-iteration. Den eksisterende, verificerede workspace genbruges,
   feedback føjes til `clarifications`, og en ny task-ID oprettes.
@@ -267,3 +268,17 @@ observeret Stuck, og genstart ikke runneren: historik og checkpoint skal bevares
 De fem færdige opgaver må ikke genåbnes for at demonstrere testen.
 `test_controlled_failure.py` afprøver funktionen isoleret med midlertidige
 markeringsfiler og lokale Git-fixtures uden rigtig Codex eller GitHub-skrivning.
+
+## Vedvarende metrics
+
+`FACTORY_METRICS_DB` vælger SQLite-filen (standard: `factory/state/metrics.sqlite3`).
+Den skal ligge på vedvarende lokal disk og er udelukket fra Git. `GET /metrics`
+kræver samme API-nøgle som øvrige endpoints. `POST /metrics/events` modtager n8n's
+Done/Stuck-hændelser med `issue_number`, `kind`, stabilt `event_id` og valgfrit
+`occurred_at`. Hændelser giver aldrig godkendelse eller merge.
+
+Kør `python factory/runner/metrics.py` fra repositoryets rod for tekstoversigten.
+Historisk import, tælledefinitioner, ukendte værdier og begrænsninger er beskrevet i
+[Advanced gruppe 1](../../docs/advanced-group1.md). Metrics erstatter ikke den
+midlertidige opgavehistorik eller checkpoints. Stop aldrig aktive opgaver for at
+demonstrere genstart; brug den isolerede persistens-test.

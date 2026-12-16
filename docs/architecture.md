@@ -18,6 +18,11 @@ flowchart TD
     Runner -->|Shared deadline and restricted environment| Codex[Codex CLI]
     Codex -->|Changes only in smartbudget| Workspace
     Runner -->|Sandboxed pytest then commit and push| GitHub
+    N8N -->|Changed-file metadata, deterministic rules| Quality[Flagged quality check]
+    Quality -->|Additive labels and commit-marked warning| GitHub
+    N8N -->|Idempotent Done and Stuck events| Runner
+    Runner -->|Attempt records, question events and runtime| Metrics[(Persistent metrics SQLite)]
+    Metrics --> Overview[CLI overview and authenticated metrics API]
     App[Streamlit SmartBudget] --> DB[(Local SQLite)]
 ```
 
@@ -170,3 +175,15 @@ all files and prior error information.
 
 See [final audit](final-technical-check.md) and [operating guide](basic-b-qa.md)
 for test evidence and the remaining practical limits.
+
+## Advanced group 1
+
+Quality inspection is a separate deterministic branch after PR creation/update.
+It covers existing tests and all `.github/` paths, preserves status labels and
+never approves or merges. The runner retains its stricter publication whitelist.
+The metrics ledger is separate from application SQLite and transient runner task
+state. Stable task/event/request IDs deduplicate accounting; missing historical
+coverage remains explicit. Human status transitions precede n8n metric delivery,
+so GitHub and SQLite are not an atomic transaction. See
+[group-1 design and validation](advanced-group1.md) for precise definitions,
+recovery limits, evidence and tests.

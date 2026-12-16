@@ -11,7 +11,7 @@ BASE='http://host.docker.internal:8818'
 REPO='Issa1011/SmartBudget-Factory'
 
 def reset(name):
- state.clear();state.update(issues=[],comments={},tasks=[],prs=[],calls=[],sequence=100,review_calls=[],review_mode=name)
+ state.clear();state.update(issues=[],comments={},tasks=[],prs=[],calls=[],sequence=100,review_calls=[],review_mode=name,metrics=[])
  issue={'number':9001,'title':'Fixture task','body':'Fixture requirements','user':{'login':'Issa1011'},'state':'open',
         'comments_url':BASE+'/repos/'+REPO+'/issues/9001/comments','labels':[{'name':'Approved'}]}
  spec={'id':1,'user':{'login':'Issa1011'},'issue_url':BASE+'/repos/'+REPO+'/issues/9001','body':'[AI-SPECIFICATION]\nFixture approved specification'}
@@ -69,6 +69,8 @@ def scenario(name):return jsonify(reset(name))
 def control():
  data=request.json; issue=state['issues'][0]
  if 'label' in data:issue['labels']=[{'name':data['label']}]
+ if 'extra_labels' in data:issue['labels'] += [{'name':x} for x in data['extra_labels']]
+ if 'files' in data:state['files']=data['files']
  if 'command' in data:
   state['sequence']+=1
   state['comments']['9001'].append({'id':state['sequence'],'user':{'login':'Issa1011'},
@@ -103,6 +105,18 @@ def tasks():
 @app.post('/tasks/<tid>/drop')
 def drop(tid):
  task=next(t for t in state['tasks'] if t['task_id']==tid);task['status']='dropped';return jsonify(task)
+@app.post('/metrics/events')
+def metric_event():
+ event=request.json
+ if not any(e['event_id']==event['event_id'] for e in state['metrics']):state['metrics'].append(event)
+ return jsonify(recorded=True)
+@app.post('/repos/'+REPO+'/issues/<int:number>/labels')
+def add_labels(number):
+ item=next(i for i in state['issues']+state['prs'] if i['number']==number)
+ labels=item.setdefault('labels',[])
+ for name in request.json['labels']:
+  if not any(l['name']==name for l in labels):labels.append({'name':name})
+ return jsonify(labels)
 @app.post('/api/generate')
 def ollama():
  if request.json.get('system','').startswith('You are a non-authoritative static code reviewer'):
@@ -133,7 +147,7 @@ def issues():
  return jsonify([i for i in state['issues'] if (not label or label in [l['name'] for l in i['labels']]) and (status=='all' or i['state']==status)])
 @app.route('/repos/'+REPO+'/issues/<int:number>',methods=['GET','PATCH'])
 def issue(number):
- item=next(i for i in state['issues'] if i['number']==number)
+ item=next(i for i in state['issues']+state['prs'] if i['number']==number)
  if request.method=='PATCH':
   state['calls'].append({'path':request.path,'body':request.json})
   if 'labels' in request.json:item['labels']=[{'name':l} for l in request.json['labels']]
@@ -159,7 +173,8 @@ def edit_comment(comment_id):
 @app.get('/repos/'+REPO+'/pulls/<int:number>/files')
 def pr_files(number):
  if state.get('review_mode')=='review_diff_failure':return jsonify(error='Fixture diff unavailable'),500
- return jsonify(state['files'])
+ page=int(request.args.get('page',1));size=int(request.args.get('per_page',100))
+ return jsonify(state['files'][(page-1)*size:page*size])
 @app.route('/repos/'+REPO+'/pulls',methods=['GET','POST'])
 def prs():
  if request.method=='GET':return jsonify([p for p in state['prs'] if request.args.get('state','all')=='all' or p['state']==request.args['state']])
@@ -189,7 +204,9 @@ def export(directory,review_timeout=None):
     else:
      num=p['issueNumber'];expr=num[3:-2].strip() if isinstance(num,str) and num.startswith('={{') else str(num)
      url='={{ '+json.dumps(url+'/issues/')+' + ('+expr+')'+(' + "/comments"' if op=='createComment' else '')+' }}'
-     if op=='edit':method='PATCH';body={'labels':[i['label'] for i in p.get('editFields',{}).get('labels',[])]}
+     if op=='edit':
+      method='PATCH';labels=p.get('editFields',{}).get('labels',[])
+      body={'labels':'={{ ('+labels[3:-2].strip()+').map(x=>x.label) }}' if isinstance(labels,str) else [i['label'] for i in labels]}
      elif op=='createComment':method='POST';body={'body':p['body']}
     params={'method':method,'url':url,'options':{}}
     if body is not None:

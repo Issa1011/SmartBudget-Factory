@@ -243,6 +243,18 @@ def run_task(task_id, tasks, tasks_lock):
             tasks[task_id].update(status="failed", error=str(error),
                                  finished_at=datetime.now(timezone.utc).isoformat())
 
+    finally:
+        if tasks[task_id].get("_metrics_tracked"):
+            if __package__:
+                from . import metrics
+            else:
+                import metrics
+            try:
+                metrics.record_task(tasks[task_id])
+            except Exception:
+                # Preserve the implementation result; expose the accounting failure locally.
+                tasks[task_id]["metrics_error"] = "Terminal metrics could not be saved."
+
 
 def _run_task(task_id, tasks, tasks_lock):
     with tasks_lock:
