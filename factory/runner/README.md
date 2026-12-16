@@ -121,7 +121,7 @@ Send de samme `issue_number`, `title` og `specification` som tidligere, samt
 }
 ```
 
-Ved `failed` er `owner_answer` valgfrit. HTTP 202 returnerer et nyt task-id og
+Ved `failed` er `owner_answer` valgfrit. Ved `completed` er QA-feedback obligatorisk. HTTP 202 returnerer et nyt task-id og
 `queued`, med samme workspace og en reference til den tidligere opgave.
 Tidligere spørgsmål/svar gemmes i `clarifications`. Den tidligere opgave
 bevares og får `resumed_by`, så den ikke genoptages to gange.
@@ -142,6 +142,7 @@ markeres push som lykkedes; en anden remote-commit afvises.
 | `waiting_for_you` | Se `result.message`, send ejerens svar | Nej |
 | `completed` | Implementering testet og pushed | Nej |
 | `failed` | Se `error` og eventuelle `result.tests` | Nej |
+| `dropped` | Fravalgt af ejeren; arbejde og historik bevaret | Nej |
 
 HTTP-fejl har formen `{"error":"forklaring"}`:
 
@@ -168,7 +169,11 @@ Brug GitHub-repository `Issa1011/SmartBudget-Factory` og:
 | Testresultater | `result.tests.stdout`, `.stderr`, `.returncode`, `.timed_out` |
 | Issue-link | Tilføj `Closes #<issue_number>` til PR-beskrivelsen |
 
-`result.tests.command` indeholder den kørte kommando.
+`result.tests.command` indeholder den kørte kommando i det autentificerede API.
+Den må ikke kopieres til offentlige PR-beskrivelser: den indeholder lokale stier.
+Workflowet publicerer kun testenes returncode og timed_out; rå stdout/stderr og
+interne fejlbeskeder forbliver lokale. Agentens resumé/spørgsmål skal være fri for
+hemmeligheder, da de indgår i offentlige PR- og issue-tekster.
 `result.excluded_files` viser udeladte filer. Ved push-fejl kan `commit_hash`
 være sat, selv om `pushed` er false. `result.outcome` er agentens udfald og
 må ikke alene bruges som tegn på vellykket publicering.
@@ -184,9 +189,8 @@ Runneren opretter ingen PR og merger aldrig.
   netværksadgang. Projekttests kører også i en sandbox uden netværk og uden
   skriveadgang til `.git` eller kilde-repositoryet. Test-sandboxen kræver macOS
   `sandbox-exec`; uden den afvises publicering.
-- Codex har 30 minutters timeout; tests har separat 30 minutters timeout.
-  Hele procesgruppen stoppes ved timeout. Det er ikke en samlet 30-minutters
-  grænse for Git, Codex og tests tilsammen. Git-kald har 120 sekunders timeout.
+- Hele forsøget deler én 30-minutters deadline, inklusive workspace, Codex, tests
+  og Git. Se Basic B lifecycle nedenfor for præcis afgrænsning og oprydning.
 - Runnerens Python-miljø skal have Flask, pytest og SmartBudget-afhængigheder.
   Git-identitet, GitHub-adgang og Codex-login skal være konfigureret på værten.
 - Kun relevante filtyper i `smartbudget/` stages. Databaser, skjulte filer,
@@ -209,3 +213,57 @@ python -m pytest smartbudget/tests -q -p no:cacheprovider
 
 Runner-tests bruger lokale repositories og mocks; de starter ikke rigtig
 Codex og ændrer ikke GitHub-repositoryet.
+
+## Basic B lifecycle (15. december 2026)
+
+`POST /tasks` accepterer nu også:
+
+- `request_id`: en stabil reference til godkendelsen/ejerkommentaren. Gentagelse
+  med samme body returnerer samme task med HTTP 200; en ændret body med samme ID
+  giver 409. Beskyttelsen gælder, så længe runnerens hukommelse bevares.
+- `previous_task_id` for en `completed` opgave sammen med `owner_answer`:
+  en ny QA-iteration. Den eksisterende, verificerede workspace genbruges,
+  feedback føjes til `clarifications`, og en ny task-ID oprettes.
+  Remote skal stadig pege på den tidligere testede commit. Kun almindeligt
+  fast-forward push er tilladt; main og merge er fortsat menneskets ansvar.
+
+`POST /tasks/<task_id>/drop` markerer den seneste inaktive opgave som `dropped`.
+Gentagelse er ufarlig. Aktive eller allerede genoptagne opgaver giver 409;
+ukendt ID giver 404. Historik og arbejdsfiler bevares. Endpointet sletter ikke
+branches eller PR'er og kan ikke bruges til at afbryde en kørende agent.
+En dropped opgave kan ikke genoptages.
+
+En **fælles 1.800-sekunders monotonic deadline** starter før klargøring af
+workspace og følger samme forsøg gennem Codex, tests og Git. Hvert subprocess
+får højst den resterende tid (Git stadig højst 120 sekunder per kald).
+Procesgruppen dræbes ved timeout. Kontroller af filer og Git stopper også,
+når budgettet er brugt. Fejlregistrering og oprydning kan tage en kort ekstra
+periode; der startes ikke nye arbejdsfaser efter deadline. Hvert eksplicit
+menneskeligt genforsøg får sit eget 30-minutters budget.
+
+Ved udløbet deadline kan runneren ikke altid nå at gemme et verificeret retry-
+checkpoint. Et sådant genforsøg afvises sikkert og kræver manuel gennemgang;
+runneren omgår aldrig kontrollen for at genbruge en usikker workspace.
+
+Ejerens `/factory qa`-kommando med feedback registreres først som Approved i
+n8n; næste poll starter QA-forsøget og ændrer til Building. Godkendelsen er
+ejerens eksplicitte beslutning, ikke en AI-beslutning.
+
+De præcise ejerkommandoer, workflow-tests og kendte begrænsninger er beskrevet i
+[`docs/basic-b-qa.md`](../../docs/basic-b-qa.md).
+
+## Kontrolleret fejltest kun for issue #9
+
+Valgfri miljøvariabel `RUNNER_ISSUE_9_FAULT_FILE` peger på en lokal markeringsfil.
+Kun når filen eksisterer, fejler issue 9 med `[CONTROLLED-TEST issue #9]` før
+Codex startes. Andre issues og normal drift uden variablen påvirkes ikke.
+Fejlen sker efter almindelig accept/workspace-klargøring og behandles af den
+normale failed/checkpoint-kode, så n8n kan vise Building og derefter Stuck.
+`GET /health` viser `controlled_test: {issue_number: 9, enabled: true}`, når
+markøren er aktiv. Ingen n8n-workflows eller SmartBudget-filer ændres af testen.
+
+Markøren er ikke aktiv ved slutkontrollen. Fjern en eventuel testmarkør efter
+observeret Stuck, og genstart ikke runneren: historik og checkpoint skal bevares.
+De fem færdige opgaver må ikke genåbnes for at demonstrere testen.
+`test_controlled_failure.py` afprøver funktionen isoleret med midlertidige
+markeringsfiler og lokale Git-fixtures uden rigtig Codex eller GitHub-skrivning.

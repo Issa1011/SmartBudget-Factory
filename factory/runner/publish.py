@@ -9,6 +9,11 @@ import signal
 import subprocess
 import sys
 
+if __package__:
+    from .deadline import remaining
+else:
+    from deadline import remaining
+
 # Brug et miljø med projektets testafhængigheder installeret.
 TEST_PYTHON = sys.executable
 TEST_TIMEOUT = 30 * 60
@@ -54,13 +59,14 @@ def _run_tests(workspace, sandbox, profile, temporary):
     environment["TMPDIR"] = temporary
     environment["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    remaining()
     process = subprocess.Popen(command, cwd=workspace, env=environment,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                text=True, start_new_session=True)
     timed_out = False
     try:
-        stdout, stderr = process.communicate(timeout=TEST_TIMEOUT)
-    except subprocess.TimeoutExpired:
+        stdout, stderr = process.communicate(timeout=remaining(TEST_TIMEOUT))
+    except (subprocess.TimeoutExpired, TimeoutError):
         timed_out = True
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -85,8 +91,12 @@ def publish_task(task, result, git, check_changes, validate_workspace, repositor
     check_changes(workspace, issue, base)
     # Brug kilde-repositoryets origin, aldrig en remote ændret af agenten.
     remote = git(repository, "remote", "get-url", "origin").strip()
-    if git(workspace, "ls-remote", "--heads", remote, f"refs/heads/{branch}").strip():
-        raise RuntimeError(f"Remote branch {branch} already exists; refusing to overwrite previous work.")
+    existing = git(workspace, "ls-remote", "--heads", remote, f"refs/heads/{branch}").strip()
+    expected_remote = task.get("expected_remote_commit")
+    if existing and (not expected_remote or existing.split()[0] != expected_remote or base != expected_remote):
+        raise RuntimeError(f"Remote branch {branch} already exists or changed; refusing to overwrite previous work.")
+    if expected_remote and not existing:
+        raise RuntimeError("QA branch disappeared; manual review required.")
     names = (git(workspace, "diff", "--name-only", "--no-renames", "-z", base, "--")
              + git(workspace, "diff", "--cached", "--name-only", "--no-renames", "-z", base, "--")
              + git(workspace, "ls-files", "--others", "--exclude-standard", "-z"))
@@ -153,7 +163,10 @@ def retry_push(task, result, git, validate_workspace, repository):
     existing = git(workspace, "ls-remote", "--heads", remote, f"refs/heads/{branch}").strip()
     if existing:
         if existing.split()[0] != result["commit_hash"]:
-            raise RuntimeError("Remote branch differs; previous work was preserved.")
+            if existing.split()[0] != task.get("expected_remote_commit") or result.get("base_commit") != task.get("expected_remote_commit"):
+                raise RuntimeError("Remote branch differs; previous work was preserved.")
+            git(workspace, "merge-base", "--is-ancestor", existing.split()[0], result["commit_hash"])
+            git(workspace, "push", "--porcelain", remote, f"refs/heads/{branch}:refs/heads/{branch}")
     else:
         git(workspace, "push", "--porcelain", remote, f"refs/heads/{branch}:refs/heads/{branch}")
     result.update(pushed=True, base_branch="main")

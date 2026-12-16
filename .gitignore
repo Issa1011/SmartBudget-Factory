@@ -223,3 +223,11 @@ __marimo__/
 .streamlit/secrets.toml
 
 .DS_Store
+
+# Local secrets and application data (never publication artifacts)
+.env.*
+!.env.example
+*.pem
+*.key
+*.sqlite*
+*.db

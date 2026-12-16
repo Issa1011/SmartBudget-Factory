@@ -1,27 +1,34 @@
 # SmartBudget
 
-From the repository root, create an environment and install dependencies:
+A small Streamlit application with local SQLite persistence for expenses,
+income, monthly budgets, the current month's financial overview and one
+savings goal.
+
+From the repository root:
 
 ```sh
-python3 -m venv smartbudget/.venv
-source smartbudget/.venv/bin/activate
-python -m pip install -r smartbudget/requirements-dev.txt
-python -m streamlit run smartbudget/app.py
+python3 -m venv .venv
+.venv/bin/python -m pip install -r smartbudget/requirements-dev.txt
+.venv/bin/python -m streamlit run smartbudget/app.py
 ```
 
-Enter a positive amount (use a decimal point), select a date, enter a category,
-and click **Register expense**. Saved expenses appear below the form.
-Invalid entries show an error and are not saved.
+Register expenses/income with a positive amount, date and free-text category.
+Use a decimal point for amounts. Invalid input is rejected without saving.
+The overview shows this month's income, expenses and remaining balance.
+Monthly budgets compare the selected month's spending with its budget.
 
-The app creates `smartbudget/db.sqlite3` on first use. Expenses remain there
-after restarting the app. Amounts are stored as decimal text to avoid floating
-point rounding. Dates are stored in ISO format and categories are free text.
-The database is ignored by the repository's existing `.gitignore`.
+The savings form creates or updates one target (strictly positive) and a saved
+amount (zero or greater). It shows remaining money and progress. Above-target
+savings display more than 100% and zero remaining. Percentages use Decimal
+rounding to two places.
 
-Run the functional tests from the repository root:
+The app creates `smartbudget/db.sqlite3` on first use and retains data after
+restart. Amounts are decimal text; dates use ISO format. The database is ignored
+by Git. This is a local application, with no user accounts or cloud sync.
 
 ```sh
-python -m pytest smartbudget/tests -q
+.venv/bin/python -m pytest smartbudget/tests -q -p no:cacheprovider
 ```
 
-Tests use temporary databases and do not change your saved expenses.
+Tests use temporary databases and do not change saved application data.
+For factory setup and all tests, see the [project README](../README.md).

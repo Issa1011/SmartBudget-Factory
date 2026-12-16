@@ -1,2 +1,125 @@
-# SmartBudget-Factory
-An AI-powered software factory for devoloping a personal budgeting application
+# SmartBudget Factory
+
+An AI-assisted software factory that turns small, human-approved GitHub issues
+into tested SmartBudget pull requests. GitHub is the task board, n8n coordinates
+the work, Ollama refines specifications, and a local Python runner invokes Codex.
+The owner approves scope, reviews the result and merges. AI never approves or
+merges tasks.
+
+## Delivered application
+
+All five functional issues are closed with the `Done` label and their PRs merged:
+
+| Feature | Issue | PR |
+|---|---|---|
+| Expense registration | [#2](https://github.com/Issa1011/SmartBudget-Factory/issues/2) | [#4](https://github.com/Issa1011/SmartBudget-Factory/pull/4) |
+| Income registration | [#3](https://github.com/Issa1011/SmartBudget-Factory/issues/3) | [#6](https://github.com/Issa1011/SmartBudget-Factory/pull/6) |
+| Monthly budget | [#7](https://github.com/Issa1011/SmartBudget-Factory/issues/7) | [#8](https://github.com/Issa1011/SmartBudget-Factory/pull/8) |
+| Current-month financial overview | [#9](https://github.com/Issa1011/SmartBudget-Factory/issues/9) | [#10](https://github.com/Issa1011/SmartBudget-Factory/pull/10) |
+| One savings goal | [#11](https://github.com/Issa1011/SmartBudget-Factory/issues/11) | [#12](https://github.com/Issa1011/SmartBudget-Factory/pull/12) |
+
+SmartBudget uses Streamlit and SQLite. Money is handled with `Decimal` and stored
+as decimal text. The database is local and excluded from Git.
+
+## Run SmartBudget
+
+From the repository root:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r factory/runner/requirements-dev.txt
+.venv/bin/python -m streamlit run smartbudget/app.py
+```
+
+This installs both application and runner test dependencies. To run only the app,
+install `smartbudget/requirements.txt` instead. See
+[application usage](smartbudget/README.md).
+
+## Run the factory
+
+The tested host is macOS with Git, Python, Codex CLI, Docker Desktop/n8n and
+Ollama (`llama3.2:latest`). The runner's project-test sandbox requires macOS
+`sandbox-exec`; it blocks publication when that sandbox is unavailable.
+
+1. Configure GitHub access and Git identity on the host and sign in to Codex CLI.
+2. Set `RUNNER_API_KEY` securely in the runner process environment, then run
+   `.venv/bin/python factory/runner/runner.py`. Keep exactly one runner process.
+3. Import the four files in `factory/workflows/` into n8n and bind a GitHub
+   credential and a Header Auth credential (`X-API-Key`, matching the runner).
+   Exported credential references are identifiers, not portable credentials.
+4. Check the configured owner/repository and service addresses. This installation
+   uses `Issa1011/SmartBudget-Factory`, runner port 8000 and Ollama port 11434 via
+   `host.docker.internal` from Docker Desktop. Never expose the runner to the
+   public internet without suitable transport/access protection.
+5. Publish the four workflows. Each polls once per minute. A healthy runner alone
+   does not verify Codex login, GitHub access or the project's dependencies.
+
+No keys belong in code, workflow exports, issues, specifications or documentation.
+See [runner API and startup](factory/runner/README.md) for authentication,
+request schemas and recovery. Starting the runner manually is still required
+after host/process restart; this project does not install a service manager.
+
+## Human control and lifecycle
+
+Normal flow:
+
+`Ideas → Refining → Ready for approval → Approved → Building → Your QA → Done`
+
+Only the owner approves a new specification by setting `Approved`. At `Your QA`,
+the owner merges, closes the PR, or requests a correction on the issue:
+
+```text
+/factory qa <current-runner-task-id>
+Describe the correction within the approved scope and how to verify it.
+```
+
+The explicit owner command is the human decision to reimplement. Start Task
+validates the issue owner, comment author, current task ID and nonempty feedback,
+then records `Approved` and stops that run. The next poll starts a new attempt:
+
+`Your QA → Approved → Building → Your QA`
+
+No second manual approval is required. AI-generated advice is not an approval.
+The original specification and feedback are carried into the new attempt, and
+the existing open PR is updated. The configured owner and factory currently
+share one GitHub account; this limits independent actor attribution in the audit
+trail. The coding agent has no tool for changing task approval.
+
+Other owner commands:
+
+- At `Stuck`: `/factory retry <current-task-id>` with optional guidance.
+- At `Stuck` or `Your QA`: `/factory drop <current-task-id>`.
+- At `Waiting for you`: answer the latest factory question in an issue comment.
+
+Drop preserves the workspace and history, prevents retries, and sets `Dropped`.
+It does not delete work, close PRs, or cancel a running process. A closed unmerged
+PR becomes `Stuck`; only human merge of the current tested PR leads to `Done`.
+
+## Tests
+
+```sh
+.venv/bin/python -m pytest -q -p no:cacheprovider
+```
+
+This runs all Python tests, including the runner's local Git fixtures and
+SmartBudget's isolated database/UI tests. It does not start real Codex or write
+to GitHub. Real n8n workflow logic is tested separately in a disposable container
+against HTTP fixtures; see [workflow test instructions](docs/basic-b-qa.md).
+
+## Layout and documentation
+
+- `smartbudget/`: Streamlit application, SQLite access, validation and tests.
+- `factory/runner/`: authenticated Flask API, isolated workspaces, coding agent,
+  shared deadline, tested publication and runner tests.
+- `factory/workflows/`: four n8n exports; no decrypted credentials or pinned data.
+- `factory/tests/`: isolated n8n integration fixtures and lifecycle checks.
+- [Architecture](docs/architecture.md): components, state transitions and trust boundaries.
+- [QA and operating guide](docs/basic-b-qa.md): reproducible workflow tests and limitations.
+- [Final technical audit](docs/final-technical-check.md): results and remaining constraints.
+- [Issue #9 QA evidence](docs/issue-9-qa-log.md): historical real QA iteration.
+
+Each runner attempt has one shared 30-minute work deadline from workspace
+preparation through Codex, tests and Git. Cleanup can take a short additional
+period. Task history is in memory; do not restart the runner during work.
+Comment processing is limited to 100 comments, and cross-service operations are
+not atomic. These are documented limits, not claims of production-grade recovery.

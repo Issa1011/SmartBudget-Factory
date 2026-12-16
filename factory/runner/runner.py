@@ -1,15 +1,18 @@
 from datetime import datetime, timezone
 import hmac
 import os
+from time import monotonic
 from threading import Lock, Thread
 from uuid import uuid4
 
 from flask import Flask, jsonify, request
 
 if __package__:
-    from .agent import prepare_workspace, resume_workspace, run_task
+    from .deadline import scope, TOTAL_SECONDS
+    from .agent import prepare_workspace, resume_workspace, run_task, issue9_fault_enabled
 else:
-    from agent import prepare_workspace, resume_workspace, run_task
+    from deadline import scope, TOTAL_SECONDS
+    from agent import prepare_workspace, resume_workspace, run_task, issue9_fault_enabled
 
 app = Flask(__name__)
 
@@ -31,7 +34,10 @@ def require_api_key():
 @app.get("/health")
 def health():
     """Bekræft, at runneren svarer på HTTP-kald."""
-    return jsonify({"status": "ok"})
+    result = {"status": "ok"}
+    if issue9_fault_enabled():
+        result["controlled_test"] = {"issue_number": 9, "enabled": True}
+    return jsonify(result)
 
 
 @app.post("/tasks")
@@ -58,8 +64,18 @@ def create_task():
     if owner_answer is not None and (previous_id is None or not isinstance(owner_answer, str) or not owner_answer.strip()):
         return jsonify({"error": "owner_answer requires previous_task_id and must be nonempty."}), 400
 
+    request_id = data.get("request_id")
+    if request_id is not None and (not isinstance(request_id, str) or not request_id.strip()):
+        return jsonify({"error": "request_id must be nonempty."}), 400
+
     # Kontrol og oprettelse sker under samme lås, også ved samtidige requests.
     with tasks_lock:
+        if request_id:
+            existing = next((t for t in tasks.values() if t.get("request_id") == request_id), None)
+            if existing:
+                if existing.get("request_payload") != data:
+                    return jsonify({"error": "request_id was used with different data."}), 409
+                return jsonify(existing), 200
         if any(task["status"] in ("queued", "running") for task in tasks.values()):
             return jsonify({"error": "An active task already exists."}), 409
 
@@ -69,7 +85,7 @@ def create_task():
             previous = tasks.get(previous_id)
             if previous is None:
                 return jsonify({"error": "Previous task not found."}), 404
-            if previous["status"] not in ("waiting_for_you", "failed") or previous.get("resumed_by"):
+            if previous["status"] not in ("waiting_for_you", "failed", "completed") or previous.get("resumed_by"):
                 return jsonify({"error": "Task is not available for resumption."}), 409
             if any(previous[key] != value for key, value in (
                     ("issue_number", issue_number), ("title", title.strip()),
@@ -80,10 +96,16 @@ def create_task():
                 if owner_answer is None:
                     return jsonify({"error": "owner_answer is required for a waiting task."}), 400
                 clarifications.append({"question": previous["result"]["message"], "answer": owner_answer.strip()})
+            elif previous["status"] == "completed":
+                if owner_answer is None:
+                    return jsonify({"error": "QA feedback is required for completed tasks."}), 400
+                clarifications.append({"question": "Human QA feedback", "answer": owner_answer.strip()})
             elif owner_answer:
                 clarifications.append({"question": previous["error"], "answer": owner_answer.strip()})
+        deadline = monotonic() + TOTAL_SECONDS
         try:
-            workspace = resume_workspace(previous) if previous else prepare_workspace(issue_number)
+            with scope(deadline):
+                workspace = resume_workspace(previous) if previous else prepare_workspace(issue_number)
         except Exception as error:
             return jsonify({"error": f"Could not prepare isolated workspace: {error}"}), 503
 
@@ -96,6 +118,12 @@ def create_task():
             "status": "queued",
             "workspace": workspace,
             "previous_task_id": previous_id,
+            "request_id": request_id,
+            "request_payload": data,
+            "deadline_monotonic": deadline,
+            "expected_remote_commit": ((previous.get("result") or {}).get("commit_hash")
+                if previous and previous["status"] == "completed" else
+                previous.get("expected_remote_commit") if previous else None),
             "retry_publish": (previous.get("result") if previous and previous["status"] == "failed"
                               and (previous.get("result") or {}).get("commit_hash") else None),
             "clarifications": clarifications,
@@ -120,6 +148,21 @@ def create_task():
                         error=str(error))
 
     return jsonify(accepted_task), 202
+
+
+@app.post("/tasks/<task_id>/drop")
+def drop_task(task_id):
+    """Stop future retries; preserve workspace and history. Never cancel active work."""
+    with tasks_lock:
+        task = tasks.get(task_id)
+        if task is None:
+            return jsonify({"error": "Task not found."}), 404
+        if task["status"] == "dropped":
+            return jsonify(task)
+        if task["status"] not in ("failed", "waiting_for_you", "completed") or task.get("resumed_by"):
+            return jsonify({"error": "Only the latest inactive task can be dropped."}), 409
+        task.update(status="dropped", dropped_at=datetime.now(timezone.utc).isoformat())
+        return jsonify(task)
 
 
 @app.get("/tasks")

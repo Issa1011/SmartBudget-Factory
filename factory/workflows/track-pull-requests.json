@@ -62,7 +62,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\n\nconst latest = new Map();\n\nfor (const [index, item] of items.entries()) {\n\n  const branch = item.json.head?.ref;\n\n  if (item.json.title === \"Test closed pull request handling\") continue;\n\n  if (!/^issue-\\d+$/.test(branch)) continue;\n\n  if (item.json.head?.repo?.full_name !== \"Issa1011/SmartBudget-Factory\" || item.json.base?.ref !== \"main\") continue;\n\n  const issueNumber = Number(branch.split(\"-\")[1]);\n\n  if (!latest.has(issueNumber) || item.json.number > latest.get(issueNumber).json.number) {\n\n    latest.set(issueNumber, { json: { ...item.json, issueNumber }, pairedItem: { item: index } });\n\n  }\n\n}\n\nreturn [...latest.values()];"
+        "jsCode": "return $input.all().flatMap((item,index)=>{\n const p=item.json, match=p.head?.ref?.match(/^issue-(\\d+)$/);\n const taskId=p.body?.match(/Runner task ID:\\s*(\\S+)/)?.[1];\n const commit=p.body?.match(/Runner commit:\\s*(\\S+)/)?.[1];\n if(!match || !taskId || !commit || p.head?.sha!==commit || p.head?.repo?.full_name!=='Issa1011/SmartBudget-Factory' || p.base?.ref!=='main') return [];\n return [{json:{...p,issueNumber:Number(match[1]),taskId},pairedItem:{item:index}}];\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -188,7 +188,7 @@
           "conditions": [
             {
               "id": "49b1f29a-f16f-40f8-b333-662bd6f5cb4d",
-              "leftValue": "={{ $('Identify linked issue').item.json.state }}",
+              "leftValue": "={{ $('Match PR to current attempt').item.json.current_pr.state }}",
               "rightValue": "open",
               "operator": {
                 "type": "string",
@@ -222,7 +222,7 @@
           "conditions": [
             {
               "id": "f8eb466e-3916-497a-8bec-a219c017ea5f",
-              "leftValue": "={{ $('Identify linked issue').item.json.draft }}",
+              "leftValue": "={{ $('Match PR to current attempt').item.json.current_pr.draft }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -371,7 +371,7 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Identify linked issue').item.json.issueNumber }}",
+        "issueNumber": "={{ $('Match PR to current attempt').item.json.number }}",
         "editFields": {
           "labels": [
             {
@@ -446,7 +446,7 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Identify linked issue').item.json.issueNumber }}",
+        "issueNumber": "={{ $('Match PR to current attempt').item.json.number }}",
         "editFields": {
           "labels": [
             {
@@ -509,7 +509,7 @@
     },
     {
       "parameters": {
-        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/pulls/\" + $('Identify linked issue').item.json.number }}",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/pulls/\" + $('Match PR to current attempt').item.json.current_pr.number }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "githubApi",
         "options": {}
@@ -528,9 +528,66 @@
           "name": "GitHub account"
         }
       }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.comments_url + \"?per_page=100\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        -96
+      ],
+      "id": "fa0ac680-f213-4332-860f-0b2bbc744bb8",
+      "name": "Get current attempt comments",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Match PR to current attempt",
+      "id": "54e1be92-6180-4191-8f9d-7e342798a447",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const history=$input.all().flatMap(i=>Array.isArray(i.json)?i.json:[i.json]);\nconst comments=$(\"Get current attempt comments\").all();\nconst issues=[...new Map($('Get linked issue').all().map(i=>[i.json.number,i.json])).values()];\nconst prs=$('Identify linked issue').all().map(i=>i.json).sort((a,b)=>b.number-a.number);\nconst output=[];\nfor(const issue of issues) {\n const cs=comments.map((i,index)=>({...i.json,index})).filter(c=>c.issue_url?.endsWith('/issues/'+issue.number));\n if(cs.length>=100) throw new Error('Comment pagination limit reached');\n const latest=cs.filter(c=>c.user?.login==='Issa1011' && c.body?.startsWith('[FACTORY-STATUS] Task started automatically by the Python runner.')).sort((a,b)=>b.id-a.id)[0];\n const taskId=latest?.body.match(/Runner task ID:\\s*(\\S+)/)?.[1];\n const pr=prs.find(p=>p.issueNumber===issue.number && p.taskId===taskId);\n const task=history.filter(t=>t.issue_number===issue.number).at(-1);\n if(pr && task?.task_id===taskId && task.status==='completed' && task.result?.pushed===true && task.result.commit_hash===pr.head.sha && issue.user?.login==='Issa1011' && issue.labels?.some(l=>['Building','Your QA'].includes(l.name)))\n   output.push({json:{...issue,current_pr:pr},pairedItem:{item:0}});\n}\nreturn output;"
+      }
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8000/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1000,
+        600
+      ],
+      "id": "fc23fa9d-edf2-4a39-a1ef-6c73004edfc1",
+      "name": "Get runner task history",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      }
     }
   ],
-  "pinData": {},
   "connections": {
     "Schedule Trigger": {
       "main": [
@@ -580,7 +637,7 @@
       "main": [
         [
           {
-            "node": "Is task building",
+            "node": "Get current attempt comments",
             "type": "main",
             "index": 0
           }
@@ -696,15 +753,49 @@
           }
         ]
       ]
+    },
+    "Get current attempt comments": {
+      "main": [
+        [
+          {
+            "node": "Get runner task history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match PR to current attempt": {
+      "main": [
+        [
+          {
+            "node": "Is task building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get runner task history": {
+      "main": [
+        [
+          {
+            "node": "Match PR to current attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "executionTimeout": 1800
   },
-  "versionId": "fed86426-a87c-4d4d-86b9-d0420cfb6847",
+  "versionId": "95954c51-928c-4926-9912-8af01b27c71f",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"

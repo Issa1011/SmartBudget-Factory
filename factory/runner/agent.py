@@ -9,10 +9,13 @@ import shutil
 import signal
 import subprocess
 import tempfile
+from time import monotonic
 
 if __package__:
+    from .deadline import remaining, scope, TOTAL_SECONDS
     from .publish import publish_task, retry_push, child_environment
 else:
+    from deadline import remaining, scope, TOTAL_SECONDS
     from publish import publish_task, retry_push, child_environment
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -24,13 +27,27 @@ WORKSPACE_ROOT = Path(tempfile.gettempdir()) / "smartbudget-factory-workspaces"
 
 def git(directory, *arguments):
     """Kør Git uden shell og uden arvede Git-miljøvariabler."""
+    remaining()
     environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     environment["GIT_TERMINAL_PROMPT"] = "0"
     try:
-        return subprocess.run(
+        process = subprocess.Popen(
             ["git", "-c", "core.hooksPath=/dev/null", *arguments], cwd=directory,
-            env=environment, capture_output=True, text=True, check=True, timeout=120,
-        ).stdout
+            env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, start_new_session=True,
+        )
+        try:
+            stdout, stderr = process.communicate(timeout=remaining(120))
+        except (subprocess.TimeoutExpired, TimeoutError):
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+            raise RuntimeError("Git timed out within the total task deadline.") from None
+        if process.returncode:
+            raise RuntimeError(f"Git failed: {stderr.strip()}")
+        return stdout
     except FileNotFoundError:
         raise RuntimeError("Git is not installed.") from None
     except subprocess.TimeoutExpired:
@@ -82,6 +99,7 @@ def validate_workspace(workspace, issue_number):
     if (workspace / ".codex").exists():
         raise RuntimeError("Workspace contains a project Codex configuration; manual review required.")
     for path in workspace.rglob("*"):
+        remaining()
         if ".git" not in path.relative_to(workspace).parts and path.is_symlink():
             raise RuntimeError("Workspace contains symbolic links; manual review required.")
 
@@ -103,6 +121,7 @@ def workspace_state(workspace):
     """Fingeraftryk beskytter ventende arbejde mod ændringer før genoptagelse."""
     digest = hashlib.sha256()
     for path in sorted(workspace.rglob("*")):
+        remaining()
         relative = path.relative_to(workspace)
         if ".git" not in relative.parts and path.is_file():
             digest.update(str(relative).encode())
@@ -114,7 +133,7 @@ def workspace_state(workspace):
 
 def resume_workspace(previous):
     workspace = Path(previous["workspace"]).resolve(strict=True)
-    result = previous.get("retry_checkpoint") if previous["status"] == "failed" else previous["result"]
+    result = previous.get("retry_checkpoint") if previous["status"] in ("failed", "completed") else previous["result"]
     if not result:
         raise RuntimeError("No verified retry checkpoint; manual review required.")
     check_changes(workspace, previous["issue_number"], result["base_commit"])
@@ -123,7 +142,18 @@ def resume_workspace(previous):
     return str(workspace)
 
 
+def issue9_fault_enabled():
+    """Opt-in local QA switch; deleting the marker disables it without restart."""
+    marker = os.environ.get("RUNNER_ISSUE_9_FAULT_FILE")
+    return bool(marker and Path(marker).is_file())
+
+
 def execute_codex(task):
+    if task.get("issue_number") == 9 and issue9_fault_enabled():
+        raise RuntimeError(
+            "[CONTROLLED-TEST issue #9] Intentional failure before Codex. "
+            "Remove the local fault marker before retry; keep the runner running."
+        )
     # Output ligger uden for klonen og indgår ikke som en kodeændring.
     with tempfile.TemporaryDirectory(prefix="smartbudget-output-") as directory:
         return _execute_codex(task, Path(directory) / "result.json")
@@ -168,15 +198,15 @@ def _execute_codex(task, output_path):
         raise RuntimeError("Codex CLI is not installed or is not on PATH.") from None
     error = None
     try:
-        stdout, stderr = process.communicate(input=prompt, timeout=TIMEOUT_SECONDS)
-    except subprocess.TimeoutExpired:
+        stdout, stderr = process.communicate(input=prompt, timeout=remaining(TIMEOUT_SECONDS))
+    except (subprocess.TimeoutExpired, TimeoutError):
         # Stop hele procesgruppen, inklusive eventuelle underprocesser.
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
         stdout, stderr = process.communicate()
-        error = "Codex timed out after 30 minutes.\n" + stderr
+        error = "Codex timed out within the total 30 minutes task deadline.\n" + stderr
     if error is None and process.returncode != 0:
         error = f"Codex exited with code {process.returncode}.\n{stderr}"
     try:
@@ -203,6 +233,18 @@ def _execute_codex(task, output_path):
 
 
 def run_task(task_id, tasks, tasks_lock):
+    deadline = tasks[task_id].get("deadline_monotonic", monotonic() + TOTAL_SECONDS)
+    # Scope is local to this worker; no deadline leaks into another request.
+    try:
+        with scope(deadline):
+            _run_task(task_id, tasks, tasks_lock)
+    except TimeoutError as error:
+        with tasks_lock:
+            tasks[task_id].update(status="failed", error=str(error),
+                                 finished_at=datetime.now(timezone.utc).isoformat())
+
+
+def _run_task(task_id, tasks, tasks_lock):
     with tasks_lock:
         task = tasks[task_id]
         task.update(status="running", started_at=datetime.now(timezone.utc).isoformat())
@@ -221,7 +263,9 @@ def run_task(task_id, tasks, tasks_lock):
             retry_push(task_input, result, git, validate_workspace, REPOSITORY)
             error = None
         else:
+            remaining()
             result, error = execute_codex(task_input)
+            remaining()
     except Exception as exception:
         error = str(exception)
     if not error and isinstance(result, dict) and result.get("outcome") == "completed" and not task_input.get("retry_publish"):
@@ -233,7 +277,7 @@ def run_task(task_id, tasks, tasks_lock):
     if not error and isinstance(result, dict) and result.get("outcome") == "question":
         status = "waiting_for_you"
     checkpoint = None
-    if error and baseline:
+    if baseline and status in ("failed", "completed"):
         try:
             expected = (result or {}).get("commit_hash") or baseline
             check_changes(workspace, task_input["issue_number"], expected)

@@ -149,7 +149,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $json.comments_url }}",
+        "url": "={{ $json.comments_url + \"?per_page=100\" }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "githubApi",
         "options": {}
@@ -205,7 +205,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const comments = $input.all();\nconst tasks = $('Filter finished tasks').all();\nconst latest = new Map();\n\nfor (const item of comments) {\n    const comment = item.json;\n    const issueNumber = Number(comment.issue_url.split(\"/\").pop());\n\n    if (!latest.has(issueNumber) || comment.id > latest.get(issueNumber).id) {\n        latest.set(issueNumber, comment);\n    }\n}\n\nreturn tasks.filter(item => {\n    const task = item.json;\n    const comment = latest.get(task.issue_number);\n\n    if (!comment) return false;\n\n    const match = comment.body.match(/Runner task ID:\\s*(\\S+)/);\n\n    return match && match[1] === task.task_id;\n}).map(item => ({ json: item.json }));"
+        "jsCode": "const comments=$input.all();\nconst tasks=$('Filter finished tasks').all();\nconst latest=new Map();\nfor(const [index,item] of comments.entries()) {\n const c=item.json; const issue=Number(c.issue_url?.split('/').pop());\n if(!latest.has(issue)||c.id>latest.get(issue).comment.id) latest.set(issue,{comment:c,index});\n}\nreturn tasks.filter(i=>{const c=latest.get(i.json.issue_number)?.comment;\n return c && c.body.match(/Runner task ID:\\s*(\\S+)/)?.[1]===i.json.task_id &&\n (i.json.status!=='completed' || i.json.result?.pushed===true);\n}).map(i=>({json:i.json,pairedItem:{item:latest.get(i.json.issue_number).index}}));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -311,9 +311,9 @@
       "parameters": {
         "resource": "pullRequest",
         "base": "main",
-        "head": "={{ \"issue-\" + $json.issue_number }}",
+        "head": "={{ $json.result.branch }}",
         "title": "={{ $json.title }}",
-        "body": "={{ \"Automatically implemented by SmartBudget Factory.\\n\\n## Implementation and test results\\n\\n\" + $json.result.message + \"\\n\\nCloses #\" + $json.issue_number }}",
+        "body": "={{ \"Automatically implemented by SmartBudget Factory.\\n\\nRunner task ID: \" + $json.task_id + \"\\nRunner commit: \" + $json.result.commit_hash + \"\\n\\n## Implementation\\n\" + $json.result.message + \"\\n\\n## Tests\\n\" + JSON.stringify({returncode: $json.result.tests?.returncode, timed_out: $json.result.tests?.timed_out}) + \"\\n\\nCloses #\" + $json.issue_number }}",
         "owner": {
           "__rl": true,
           "value": "Issa1011",
@@ -399,7 +399,7 @@
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
         "issueNumber": "={{ $json.issue_number }}",
-        "body": "={{ \"[FACTORY-ERROR]\\n\\nThe runner failed to complete the task.\\n\\nError: \" + JSON.stringify($json.error ?? \"Unknown error\") + \"\\n\\nRunner task ID: \" + $json.task_id }}"
+        "body": "={{ \"[FACTORY-ERROR]\\n\\nThe runner failed to complete the task. Review the authenticated runner result locally for details; raw errors and logs are not published.\\n\\nRunner task ID: \" + $json.task_id }}"
       },
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
@@ -477,7 +477,13 @@
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
         "issueNumber": "={{ $('Route runner result').item.json.issue_number }}",
-        "editFields": {}
+        "editFields": {
+          "labels": [
+            {
+              "label": "Stuck"
+            }
+          ]
+        }
       },
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
@@ -537,7 +543,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const tasks = $('Route runner result').all()\n    .filter(item => item.json.status === \"completed\");\n\nconst pullRequests = $input.all();\n\nreturn tasks.filter(item => {\n    const branch = \"issue-\" + item.json.issue_number;\n\n    return !pullRequests.some(pr =>\n        pr.json.head?.ref === branch &&\n        pr.json.base?.ref === \"main\"\n    );\n}).map(item => ({ json: item.json }));"
+        "jsCode": "const tasks=$('Route runner result').all().filter(i=>i.json.status==='completed' && i.json.result?.pushed===true);\nconst prs=$input.all().map(i=>i.json);\nreturn tasks.map(i=>{const pr=prs.find(p=>p.head?.ref===i.json.result.branch && p.head?.repo?.full_name==='Issa1011/SmartBudget-Factory' && p.base?.ref==='main');\n return {json:{...i.json,existing_pr:pr?.number || null}};});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -560,7 +566,7 @@
           "conditions": [
             {
               "id": "3a6e4fcb-f48c-473d-94c3-2bd79b23bed0",
-              "leftValue": "={{ [\"completed\", \"failed\", \"waiting_for_you\"].includes($json.status) }}",
+              "leftValue": "={{ [\"completed\", \"failed\", \"waiting_for_you\"].includes($json.status) && !$json.resumed_by }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -582,9 +588,68 @@
       "id": "41e0b294-7f6c-40a9-8a78-eac0e2078598",
       "name": "Filter finished tasks",
       "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9ce73cfa-96df-4a0b-b990-5dffc920bfd0",
+              "leftValue": "={{ $json.existing_pr !== null }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        -112
+      ],
+      "id": "f26575ed-d768-484b-a8dd-547ee121dc39",
+      "name": "Has existing PR"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/pulls/\" + $json.existing_pr }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {body: \"Automatically implemented by SmartBudget Factory.\\n\\nRunner task ID: \" + $json.task_id + \"\\nRunner commit: \" + $json.result.commit_hash + \"\\n\\n\" + $json.result.message + \"\\n\\nTests: \" + JSON.stringify({returncode: $json.result.tests?.returncode, timed_out: $json.result.tests?.timed_out}) + \"\\n\\nCloses #\" + $json.issue_number} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1344,
+        -112
+      ],
+      "id": "017f2674-53d6-460b-87d7-fd39b3e3eee3",
+      "name": "Update existing PR",
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
     }
   ],
-  "pinData": {},
   "connections": {
     "Schedule Trigger": {
       "main": [
@@ -736,7 +801,7 @@
       "main": [
         [
           {
-            "node": "Create pull request",
+            "node": "Has existing PR",
             "type": "main",
             "index": 0
           }
@@ -753,15 +818,34 @@
           }
         ]
       ]
+    },
+    "Has existing PR": {
+      "main": [
+        [
+          {
+            "node": "Update existing PR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create pull request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "executionTimeout": 1800
   },
-  "versionId": "6c9fde6e-7a05-4f4d-ab56-12268bca4dbd",
+  "versionId": "4a2d968f-6eb3-49b6-9664-364e8467d0ca",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"

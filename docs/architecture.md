@@ -1,23 +1,122 @@
 # Architecture – SmartBudget Factory
 
+The implementation consists of a local Streamlit application and a separate
+factory. GitHub issues/comments hold specifications and human decisions; labels
+represent workflow state. There is no separate task-board database.
+
 ```mermaid
 flowchart TD
-    User[Human Developer]
-    GitHub[GitHub Issues and Pull Requests]
-    N8N[n8n Orchestrator]
-    Ollama[Ollama AI Model]
-    Runner[Python Flask Runner]
-    Codex[Codex CLI]
-    App[SmartBudget Application]
-
-    User -->|Create and approve tasks| GitHub
-    GitHub <-->|Issues, labels and comments| N8N
-    N8N <-->|Refine specification| Ollama
-    N8N -->|Send approved task via HTTP| Runner
-    Runner -->|Start coding agent| Codex
-    Codex -->|Implement and test| App
-    Runner -->|Push branch| GitHub
-    N8N <-->|Poll task results| Runner
-    N8N -->|Create pull request| GitHub
-    GitHub -->|Review pull request| User
+    Owner[Human owner] -->|Issue, scope approval, QA command| GitHub[GitHub issues and PRs]
+    Owner -->|Review and merge| GitHub
+    N8N[n8n: four scheduled workflows] <-->|Specifications, states, PRs| GitHub
+    N8N <-->|Specification refinement only| Ollama[Ollama llama3.2]
+    N8N <-->|Authenticated HTTP, task IDs and results| Runner[Single Python Flask runner]
+    Runner -->|Independent issue-N clone| Workspace[Isolated workspace]
+    Runner -->|Shared deadline and restricted environment| Codex[Codex CLI]
+    Codex -->|Changes only in smartbudget| Workspace
+    Runner -->|Sandboxed pytest then commit and push| GitHub
+    App[Streamlit SmartBudget] --> DB[(Local SQLite)]
 ```
+
+## Four workflows
+
+| Workflow | Responsibility |
+|---|---|
+| Refine Task | `Ideas` and specification feedback → Ollama → `Ready for approval`; never approves. |
+| Start Task | Validates owner input and runner history; starts/resumes attempts, records owner QA approval or drops inactive work. |
+| Collect runner results | Matches current task, routes failure/question, creates or updates the PR only after completed and pushed. |
+| Track Pull request | Matches issue branch, repository/base, current task ID and tested commit; routes open, closed and merged PRs. |
+
+All poll once per minute and have a 1,800-second workflow execution limit.
+Ollama requests have a 120-second limit. These orchestration limits are separate
+from the runner's one shared per-attempt deadline.
+
+## State machine and authority
+
+```mermaid
+stateDiagram-v2
+    Ideas --> Refining
+    Refining --> ReadyForApproval
+    ReadyForApproval --> Approved: Owner approves specification
+    Approved --> Building: Start Task next poll
+    Building --> Stuck: Failure
+    Stuck --> Building: Owner retry
+    Stuck --> Dropped: Owner drop
+    Building --> WaitingForYou: Agent question
+    WaitingForYou --> Building: Owner answer
+    Building --> YourQA: Current tested PR
+    YourQA --> Approved: Explicit owner QA command with feedback
+    YourQA --> Dropped: Owner drop
+    YourQA --> Stuck: PR closed without merge
+    YourQA --> Done: Owner merges current PR
+```
+
+Exam description version 2 (25 November 2026), as supplied by the owner:
+“You check it: merge it, close it, or send it back to Approved with a comment.”
+“Only you move a task to Approved. The AI advises, it never approves.”
+
+`/factory qa <current-task-id>` plus nonempty feedback records that owner's
+explicit decision as `Approved`. That workflow execution ends without starting
+a runner task. The next scheduled execution revalidates the owner command and
+current runner history, then creates the new attempt and sets `Building`.
+There is no second manual step and no model decision on approval. The old PR
+cannot move an `Approved` task or a running revision back to `Your QA`.
+Closed `Done` issues are not candidates for Start Task.
+
+## Attempt identity and publication
+
+Every attempt has a new UUID. `previous_task_id` links a continuation;
+`request_id` derived from the specification/owner comment deduplicates delivery
+within the current runner process. The previous attempt is retained with
+`resumed_by`. A workspace fingerprint and Git baseline guard reuse.
+
+The runner clones independently from remote `main`, creates `issue-N`, restricts
+agent changes to `smartbudget/`, validates the resulting files and runs tests.
+Only allowed project files are staged. Tests may not modify the files being
+published. The runner commits and pushes an explicit issue-branch refspec;
+Codex does neither. QA uses a verified previous remote commit and fast-forward
+push. A failed push can retry the same tested commit without rerunning Codex.
+
+Start comments identify the task ID; PR bodies identify both task ID and commit.
+Tracking requires those to match the latest completed/pushed runner attempt and
+the PR head. `Done` requires an actual human merge. Factory code never merges.
+
+## Deadline and failure
+
+`deadline.py` holds a monotonic deadline. `/tasks` establishes it before workspace
+preparation and passes the same timestamp to the worker thread. Git, Codex and
+pytest use only the remaining time; Git calls are also capped at 120 seconds.
+Timeout kills the subprocess group. An expired attempt cannot enter a new work
+phase. Every explicit retry gets its own 1,800-second budget.
+
+Cleanup and recording failure can exceed the deadline slightly. When there is
+no time to save a verified checkpoint, automatic retry is refused. No destructive
+rollback is performed. Drop rejects active/superseded attempts and preserves
+all files and prior error information.
+
+## Security and operational boundaries
+
+- All runner endpoints require `X-API-Key`; absent configuration fails closed.
+- Agent/tests receive an environment allowlist without runner/Git/API keys.
+- Codex uses workspace-write with network disabled; tests use macOS
+  `sandbox-exec`, block network and deny writes to `.git`.
+- The test sandbox allows host file reads. This is not a read-isolated container
+  for adversarial code. Keep host credentials protected; neither environment
+  filtering nor the file marker scan is a complete secret-isolation guarantee.
+- Git publication filters databases, caches, hidden files and credential-like
+  filenames and blocks known secret markers. Manual review remains necessary.
+- Workflow exports contain credential references, not credential values. Do not
+  commit n8n database dumps, execution/pinned data or decrypted credential exports.
+- Public PR test summaries contain exit code and timeout status. Raw commands,
+  stdout/stderr and internal failure details stay behind runner authentication.
+  Agent summaries/questions and owner specifications must also be free of secrets.
+- The runner is single-process, keeps history only in memory and has no TLS.
+  Host restart requires manual startup/recovery; do not restart during an attempt.
+- Owner and n8n share the configured GitHub account. Author checks enforce the
+  configured account but cannot independently distinguish its human and service
+  sessions. The coding agent has no GitHub approval capability.
+- Start/PR tracking fail closed at 100 comments. Cross-service updates are not
+  atomic, so failures between acceptance, comments and labels may need recovery.
+
+See [final audit](final-technical-check.md) and [operating guide](basic-b-qa.md)
+for test evidence and the remaining practical limits.
