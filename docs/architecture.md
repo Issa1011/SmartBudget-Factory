@@ -9,7 +9,10 @@ flowchart TD
     Owner[Human owner] -->|Issue, scope approval, QA command| GitHub[GitHub issues and PRs]
     Owner -->|Review and merge| GitHub
     N8N[n8n: four scheduled workflows] <-->|Specifications, states, PRs| GitHub
-    N8N <-->|Specification refinement only| Ollama[Ollama llama3.2]
+    N8N <-->|Specification refinement and advisory static review| Ollama[Ollama llama3.2]
+    N8N -->|Read PR diff and approved task criteria| Review[Advisory review branch]
+    Review -->|Bounded prompt, no tools| Ollama
+    Review -->|Commit-marked advice or unavailable notice| GitHub
     N8N <-->|Authenticated HTTP, task IDs and results| Runner[Single Python Flask runner]
     Runner -->|Independent issue-N clone| Workspace[Isolated workspace]
     Runner -->|Shared deadline and restricted environment| Codex[Codex CLI]
@@ -24,7 +27,7 @@ flowchart TD
 |---|---|
 | Refine Task | `Ideas` and specification feedback → Ollama → `Ready for approval`; never approves. |
 | Start Task | Validates owner input and runner history; starts/resumes attempts, records owner QA approval or drops inactive work. |
-| Collect runner results | Matches current task, routes failure/question, creates or updates the PR only after completed and pushed. |
+| Collect runner results | Matches current task, routes failure/question, creates or updates the PR only after completed and pushed, then attempts a non-blocking advisory AI review. |
 | Track Pull request | Matches issue branch, repository/base, current task ID and tested commit; routes open, closed and merged PRs. |
 
 All poll once per minute and have a 1,800-second workflow execution limit.
@@ -80,6 +83,53 @@ push. A failed push can retry the same tested commit without rerunning Codex.
 Start comments identify the task ID; PR bodies identify both task ID and commit.
 Tracking requires those to match the latest completed/pushed runner attempt and
 the PR head. `Done` requires an actual human merge. Factory code never merges.
+
+## Advisory review branch (Advanced)
+
+The existing Collect runner results workflow invokes the review branch only after
+a factory PR is created or updated. It matches the returned PR head to the
+completed runner attempt and uses that attempt's approved specification, rather
+than trusting a PR summary as evidence. GitHub's PR-files API supplies actual
+patches. No additional workflow, runner endpoint or service is introduced.
+
+```mermaid
+flowchart TD
+    PR[Create or update factory PR] --> Match[Match task and head commit]
+    Match --> Dedup[Read commit markers on PR]
+    Dedup -->|Not attempted| Reserve[Reserve advisory comment]
+    Reserve --> Diff[Read actual GitHub patches]
+    Diff --> Model[Ollama static comparison with acceptance criteria]
+    Model --> Validate[Validate JSON and exact diff evidence]
+    Model -->|Timeout or error| Unavailable[No conclusion: unavailable notice]
+    Validate --> Fresh[Recheck PR head and base]
+    Unavailable --> Fresh
+    Fresh --> Comment[Update reserved advisory comment]
+    PR --> Track[Independent Track Pull request workflow]
+    Track --> QA[Human QA]
+```
+
+The comment marker includes the head SHA. Reservation happens before inference,
+so a timeout, process interruption or lost response does not trigger repeated
+model calls at every poll. Concurrent contenders select the earliest observed
+reservation and remove their redundant placeholder. GitHub does not provide an
+atomic unique-comment operation; this is best-effort deduplication, not an
+exactly-once transaction across concurrent executions.
+
+The model receives no test logs, credentials or tools. The prompt forbids treating
+specification/diff text as instructions, claims of executed tests and any approval
+or merge. Output must match the expected JSON shape; satisfied findings require
+a quote selected from literal supplied patch lines. Test-related satisfaction
+without test-file evidence is demoted to uncertainty, and missing test-file changes
+are disclosed when the specification requests tests. Obvious test-execution/approval
+claims and secret-like output are rejected. These checks do not prove semantic
+correctness or eliminate every possible hallucination.
+
+Model calls have a 120-second HTTP timeout; advisory GitHub calls use 15 seconds.
+All advisory HTTP/code nodes continue on error and cannot route to a task-status
+change. Human QA is handled by the separate tracking workflow even while Ollama
+is slow or unavailable. A failed/interrupted review is not automatically retried
+for the same commit; details and manual recovery limits are in
+[AI-review documentation](ai-review.md).
 
 ## Deadline and failure
 

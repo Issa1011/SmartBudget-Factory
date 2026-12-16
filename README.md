@@ -2,7 +2,8 @@
 
 An AI-assisted software factory that turns small, human-approved GitHub issues
 into tested SmartBudget pull requests. GitHub is the task board, n8n coordinates
-the work, Ollama refines specifications, and a local Python runner invokes Codex.
+the work, Ollama refines specifications and provides advisory PR reviews; a local Python
+runner invokes Codex.
 The owner approves scope, reviews the result and merges. AI never approves or
 merges tasks.
 
@@ -95,15 +96,37 @@ Drop preserves the workspace and history, prevents retries, and sets `Dropped`.
 It does not delete work, close PRs, or cancel a running process. A closed unmerged
 PR becomes `Stuck`; only human merge of the current tested PR leads to `Done`.
 
+## Advanced: advisory AI review
+
+After creating or updating a factory PR, Collect runner results asks the existing
+Ollama `llama3.2:latest` model to compare the approved task specification (including
+acceptance criteria) with the actual GitHub PR patches. The resulting PR comment
+lists potentially satisfied criteria with quoted diff evidence, possible gaps and
+uncertainties. This is static analysis: the model does not run code or tests.
+
+A durable comment marker records the head commit before calling Ollama. Repeated
+collection skips that commit; a new head commit can receive a new review. An
+Ollama error, timeout or unusable answer produces an unavailable notice, never
+`Stuck`, approval or merge. Track Pull request continues to move a valid current
+PR to `Your QA` independently. Only the owner makes the final decision.
+
+The model has no tools or write authority. The workflow publishes a plain
+advisory comment, not a GitHub approving review. It checks the PR head/base again
+before publication and discards stale conclusions. Diff/context limits and
+incomplete patches are disclosed in the comment. The five completed tasks are
+not backfilled or reopened. See [AI-review tests and limits](docs/ai-review.md).
+
 ## Tests
 
 ```sh
 .venv/bin/python -m pytest -q -p no:cacheprovider
+node factory/tests/test_review_output.js
 ```
 
-This runs all Python tests, including the runner's local Git fixtures and
+The Python command runs all Python tests, including the runner's local Git fixtures and
 SmartBudget's isolated database/UI tests. It does not start real Codex or write
-to GitHub. Real n8n workflow logic is tested separately in a disposable container
+to GitHub. The Node.js regression test checks faithful formatting of diff evidence.
+Real n8n workflow logic is tested separately in a disposable container
 against HTTP fixtures; see [workflow test instructions](docs/basic-b-qa.md).
 
 ## Layout and documentation

@@ -6,7 +6,7 @@ CONTAINER='smartbudget-basic-b-qa'
 def api(path,data=None):
  return json.load(urllib.request.urlopen(urllib.request.Request(BASE+path,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json'})))
 def execute(workflow):
- proc=subprocess.run(['docker','exec',CONTAINER,'n8n','execute','--id=qa-'+workflow,'--rawOutput'],capture_output=True,text=True,timeout=60)
+ proc=subprocess.run(['docker','exec',CONTAINER,'n8n','execute','--id=qa-'+workflow,'--rawOutput'],capture_output=True,text=True,timeout=180)
  data=None
  for i,c in enumerate(proc.stdout):
   if c=='{':

@@ -11,13 +11,14 @@ BASE='http://host.docker.internal:8818'
 REPO='Issa1011/SmartBudget-Factory'
 
 def reset(name):
- state.clear();state.update(issues=[],comments={},tasks=[],prs=[],calls=[],sequence=100)
+ state.clear();state.update(issues=[],comments={},tasks=[],prs=[],calls=[],sequence=100,review_calls=[],review_mode=name)
  issue={'number':9001,'title':'Fixture task','body':'Fixture requirements','user':{'login':'Issa1011'},'state':'open',
         'comments_url':BASE+'/repos/'+REPO+'/issues/9001/comments','labels':[{'name':'Approved'}]}
  spec={'id':1,'user':{'login':'Issa1011'},'issue_url':BASE+'/repos/'+REPO+'/issues/9001','body':'[AI-SPECIFICATION]\nFixture approved specification'}
  start={**spec,'id':2,'body':'[FACTORY-STATUS] Task started automatically by the Python runner.\nRunner task ID: current'}
  task={'task_id':'current','issue_number':9001,'title':'Fixture task','specification':'Fixture approved specification','status':'failed','error':'Controlled fixture failure','result':None}
- state['issues']=[issue];state['comments']={'9001':[spec]}
+ state['issues']=[issue];state['comments']={'9001':[spec],'9002':[]}
+ state['files']=[{'filename':'smartbudget/example.py','status':'modified','patch':'@@ -1 +1 @@\n-return amount\n+return max(amount, 0)'}]
  if name=='refine':issue['labels']=[{'name':'Ideas'}];state['comments']['9001']=[]
  elif name=='refine_failure':issue['labels']=[{'name':'Ideas'}];state['ollama_error']=True;state['comments']['9001']=[]
  elif name=='refine_feedback':
@@ -44,7 +45,7 @@ def reset(name):
   else:
    task.update(status='completed',error=None,result={'pushed':True,'commit_hash':'abc','branch':'issue-9001','message':'Fixture implementation','tests':{'returncode':0,'stdout':'fixture passed /Users/PRIVATE/test.py','stderr':'PRIVATE-LOG-SENTINEL','command':['/Users/PRIVATE/python'],'timed_out':False}})
    issue['labels']=[{'name':'Building'}]
-   if name.startswith('track') or name=='upsert':
+   if name.startswith(('track','review_')) or name=='upsert':
     pr={'number':9002,'title':'Fixture PR','body':'Runner task ID: current\nRunner commit: abc','head':{'ref':'issue-9001','sha':'abc','repo':{'full_name':REPO}},'base':{'ref':'main'},'state':'open','draft':False,'merged':False}
     state['prs']=[pr]
     if name=='track_stale':pr['body']='Runner task ID: old\nRunner commit: abc';pr['state']='closed'
@@ -53,6 +54,13 @@ def reset(name):
     elif name=='track_running':task['status']='running'
     elif name=='track_approved':issue['labels']=[{'name':'Approved'}]
     elif name=='upsert':pr['body']='Runner task ID: old\nRunner commit: oldsha'
+ if name.startswith('review_'):
+  task['specification']='Acceptance Criteria:\n1. Negative amounts must be clamped to zero.\n2. Add a regression test.'
+  if name=='review_done':issue.update(state='closed',labels=[{'name':'Done'}]);state['prs'][0].update(state='closed',merged=True)
+  elif name=='review_missing_patch':state['files'][0].pop('patch')
+  elif name=='review_large':state['files']=[{'filename':f'smartbudget/file{i}.py','status':'modified','patch':'+'+'x'*5000} for i in range(100)]
+  elif name=='review_pagination':state['comments']['9002']=[{**spec,'id':i,'body':'Old discussion'} for i in range(100)]
+  elif name=='review_existing':state['comments']['9002']=[{**spec,'id':50,'body':'<!-- FACTORY-AI-REVIEW commit:abc -->\nExisting review'}]
  return state
 
 @app.route('/scenario/<name>',methods=['POST'])
@@ -74,6 +82,9 @@ def control():
    for p in state['prs']:p['head']['sha']=commit
  if data.get('merge'):
   state['prs'][0].update(state='closed',merged=True);issue['state']='closed'
+ if 'review_mode' in data:state['review_mode']=data['review_mode']
+ if 'new_commit' in data:
+  state['tasks'][-1]['result']['commit_hash']=data['new_commit'];state['prs'][0]['head']['sha']=data['new_commit']
  return jsonify(state)
 @app.get('/state')
 def get_state():return jsonify(state)
@@ -94,6 +105,26 @@ def drop(tid):
  task=next(t for t in state['tasks'] if t['task_id']==tid);task['status']='dropped';return jsonify(task)
 @app.post('/api/generate')
 def ollama():
+ if request.json.get('system','').startswith('You are a non-authoritative static code reviewer'):
+  state['review_calls'].append(request.json)
+  mode=state.get('review_mode')
+  if mode=='review_timeout':
+   import time
+   time.sleep(2)
+  if mode=='review_failure':return jsonify(error='Private failure detail must not be published'),500
+  if mode=='review_invalid':return jsonify(done=True,response='not JSON')
+  if mode=='review_stale':state['prs'][0]['head']['sha']='changed-during-review'
+  if mode=='review_closed':state['prs'][0].update(state='closed',merged=True)
+  if mode=='review_real':
+   import urllib.request
+   req=urllib.request.Request('http://127.0.0.1:11434/api/generate',data=json.dumps(request.json).encode(),headers={'Content-Type':'application/json'})
+   return jsonify(json.load(urllib.request.urlopen(req,timeout=125)))
+  result={'satisfied':[{'criterion':'Negative amounts clamped to zero','file':'smartbudget/example.py','evidence':'+return max(amount, 0)','reason':'The added line clamps the result; static inference only.'}], 'possible_gaps':['No regression test is present in the supplied diff.'],'uncertainties':['Runtime behavior has not been tested by this reviewer.']}
+  if mode=='review_claim':result['uncertainties']=['I ran pytest and all tests passed.']
+  if mode=='review_test_claim':result['satisfied'][0].update(criterion='Add a regression test',reason='This production change adds a regression test.')
+  if mode=='review_unsupported':result['satisfied'][0]['evidence']='invented code'
+  if mode=='review_large':result['satisfied']=[]
+  return jsonify(done=True,response=json.dumps(result))
  if state.get('ollama_error'):return jsonify(error='Controlled Ollama failure'),500
  return jsonify(response='Title: Fixture specification\nObjective: Verify workflow\nOpen Questions: None')
 @app.route('/repos/'+REPO+'/issues',methods=['GET'])
@@ -110,10 +141,25 @@ def issue(number):
 @app.route('/repos/'+REPO+'/issues/<int:number>/comments',methods=['GET','POST'])
 def comments(number):
  items=state['comments'][str(number)]
+ if number==9002 and state.get('review_mode')=='review_comments_error':return jsonify(error='Fixture GitHub error'),500
  if request.method=='GET':return jsonify(items)
  state['sequence']+=1
  c={'id':state['sequence'],'body':request.json['body'],'user':{'login':'Issa1011'},'issue_url':BASE+'/repos/'+REPO+'/issues/'+str(number)}
- items.append(c);state['calls'].append({'path':request.path,'body':request.json});return jsonify(c)
+ items.append(c);state['calls'].append({'path':request.path,'body':request.json})
+ if number==9002 and state.get('review_mode')=='review_race':
+  items.append({**c,'id':c['id']-1,'body':'<!-- FACTORY-AI-REVIEW commit:abc -->\nEarlier reservation'})
+ return jsonify(c),201
+@app.route('/repos/'+REPO+'/issues/comments/<int:comment_id>',methods=['PATCH','DELETE'])
+def edit_comment(comment_id):
+ items=state['comments']['9002'];comment=next(c for c in items if c['id']==comment_id)
+ if state.get('review_mode')=='review_publish_failure':return jsonify(error='Fixture publication failure'),500
+ state['calls'].append({'path':request.path,'body':request.json if request.method=='PATCH' else {}})
+ if request.method=='DELETE':items.remove(comment);return '',204
+ comment['body']=request.json['body'];return jsonify(comment)
+@app.get('/repos/'+REPO+'/pulls/<int:number>/files')
+def pr_files(number):
+ if state.get('review_mode')=='review_diff_failure':return jsonify(error='Fixture diff unavailable'),500
+ return jsonify(state['files'])
 @app.route('/repos/'+REPO+'/pulls',methods=['GET','POST'])
 def prs():
  if request.method=='GET':return jsonify([p for p in state['prs'] if request.args.get('state','all')=='all' or p['state']==request.args['state']])
@@ -124,7 +170,7 @@ def pr(number):
  if request.method=='PATCH':p.update(request.json)
  return jsonify(p)
 
-def export(directory):
+def export(directory,review_timeout=None):
  directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
  for file in (Path(__file__).resolve().parents[1]/'workflows').glob('*.json'):
   w=json.loads(file.read_text());w['id']='qa-'+file.stem;w['name']='QA '+file.stem;w['active']=False
@@ -155,7 +201,8 @@ def export(directory):
    elif n['type']=='n8n-nodes-base.httpRequest':
     for key in ['authentication','nodeCredentialType','genericAuthType']:p.pop(key,None)
     p['url']=p['url'].replace('https://api.github.com',BASE).replace('http://host.docker.internal:8000',BASE).replace('http://host.docker.internal:11434',BASE)
+    if review_timeout is not None and n['name']=='Ollama advisory review':p['options']['timeout']=review_timeout
   (directory/file.name).write_text(json.dumps(w))
 if __name__=='__main__':
- if len(sys.argv)>1 and sys.argv[1]=='export':export(sys.argv[2])
+ if len(sys.argv)>1 and sys.argv[1]=='export':export(sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else None)
  else:reset('start');app.run(host='0.0.0.0',port=8818)
