@@ -40,6 +40,16 @@ def health():
     return jsonify(result)
 
 
+def inherited_flags(previous):
+    if not previous:
+        return []
+    flags = set(previous.get("inherited_flags") or [])
+    result = previous.get("result") or {}
+    if previous["status"] == "completed" and result.get("pushed"):
+        flags.update(result.get("flags") or [])
+    return sorted(flags)
+
+
 @app.post("/tasks")
 def create_task():
     data = request.get_json(silent=True)
@@ -127,6 +137,8 @@ def create_task():
             "retry_publish": (previous.get("result") if previous and previous["status"] == "failed"
                               and (previous.get("result") or {}).get("commit_hash") else None),
             "clarifications": clarifications,
+            # Flag fra allerede publicerede forsøg følger PR'en gennem QA-revisioner.
+            "inherited_flags": inherited_flags(previous),
             "started_at": None,
             "finished_at": None,
             "result": None,

@@ -586,6 +586,47 @@
           "name": "SmartBudget Runner API"
         }
       }
+    },
+    {
+      "name": "Select flagged issues",
+      "id": "c4b7e1d9-5a2f-4c3e-b8d6-7f1a0e9c2b54",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        -240
+      ],
+      "parameters": {
+        "jsCode": "// Keep the Flagged warning next to Your QA; the state label itself is not changed here.\nconst matched=$('Match PR to current attempt').all().map(i=>i.json);\nreturn $input.all().flatMap((item,index)=>{\n const issue=matched.find(m=>m.number===item.json.number);\n const pr=issue?.current_pr;\n const flagged=pr && (pr.body?.includes('<!-- FACTORY-FLAGGED -->') ||\n   pr.labels?.some(l=>l.name==='Flagged') || issue.labels?.some(l=>l.name==='Flagged'));\n return flagged ? [{json:{number:issue.number},pairedItem:{item:index}}] : [];\n});"
+      }
+    },
+    {
+      "name": "Keep Flagged label",
+      "id": "e8f1a3c5-9d2b-4f6e-a7c0-3b5d8e1f2a96",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2240,
+        -240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/' + $json.number + '/labels' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({labels: ['Flagged']}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
     }
   ],
   "connections": {
@@ -781,6 +822,28 @@
         [
           {
             "node": "Match PR to current attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set statud to your QA": {
+      "main": [
+        [
+          {
+            "node": "Select flagged issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select flagged issues": {
+      "main": [
+        [
+          {
+            "node": "Keep Flagged label",
             "type": "main",
             "index": 0
           }

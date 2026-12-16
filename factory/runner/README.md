@@ -167,6 +167,7 @@ Brug GitHub-repository `Issa1011/SmartBudget-Factory` og:
 | Titel | `title` |
 | Implementeringsbeskrivelse | `result.message` |
 | Testresultater | `result.tests.stdout`, `.stderr`, `.returncode`, `.timed_out` |
+| Flaggede filer | `result.flags` (liste; tom = ingen advarsel) |
 | Issue-link | Tilføj `Closes #<issue_number>` til PR-beskrivelsen |
 
 `result.tests.command` indeholder den kørte kommando i det autentificerede API.
@@ -179,6 +180,21 @@ være sat, selv om `pushed` er false. `result.outcome` er agentens udfald og
 må ikke alene bruges som tegn på vellykket publicering.
 `retry_checkpoint` og `retry_publish` er interne genstartsoplysninger.
 Runneren opretter ingen PR og merger aldrig.
+
+## Flagged: ændrede eksisterende tests
+
+Efter testkørslen sætter runneren `result.flags`: filer, der fandtes i
+`base_commit` og er ændret eller slettet (staged eller ej, via
+`git diff --name-status`) under `smartbudget/tests/`, i en `.github/`-mappe
+eller med navnet `conftest.py`. Nye filer giver ikke flag. Flag beregnes også,
+når testene fejler, men blokerer aldrig commit eller push; de er en advarsel
+til ejeren om, at agenten kan have fået testene til at bestå ved at ændre dem.
+
+Et QA-forsøg får `inherited_flags` fra det tidligere publicerede forsøg, og de
+indgår i dets `result.flags`, så PR'ens advarsel ikke forsvinder ved en senere
+revision. Felterne returneres af `GET /tasks` og `GET /tasks/<task_id>`.
+n8n sætter labelen `Flagged` på issue og PR og skriver en advarselssektion i
+PR-beskrivelsen.
 
 ## Kontroller og kendte begrænsninger
 

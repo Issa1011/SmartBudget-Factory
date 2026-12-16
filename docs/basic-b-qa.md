@@ -43,8 +43,8 @@ From the repository root:
 .venv/bin/python -m unittest discover -s factory/runner -v
 ```
 
-The final Python run passed **116 tests and 44 subtests**: 76 runner tests plus
-40 SmartBudget tests. Local Git fixture commits/pushes target temporary local
+The final Python run passed **129 tests and 53 subtests**: 89 runner tests plus
+40 SmartBudget tests (after the Flagged change; previously 116 and 44). Local Git fixture commits/pushes target temporary local
 repositories, not GitHub. Application tests use temporary SQLite databases.
 
 The isolated drop test uses Flask's real test client and a real temporary file.
@@ -92,9 +92,15 @@ container can reach it through `host.docker.internal`; it contains synthetic
 data only. Do not mount production n8n data or credentials into the test
 container. Do not import `qa-*` fixture workflows into production.
 
-**25 independent scenarios passed**, including owner rejection, stale/empty QA,
+**28 independent scenarios passed**, including owner rejection, stale/empty QA,
 Done exclusion, dropped/superseded attempts, PR matching, failure, drop,
-specification refinement and public-log omission.
+specification refinement and public-log omission. Three of them cover `Flagged`:
+a new and an updated PR with flags get the label on issue and PR, a warning section
+and the real return code, without a state-label edit; Track keeps `Flagged`
+beside `Your QA`. Unflagged scenarios assert that no label call is made.
+
+On Linux Docker without Docker Desktop, add
+`--add-host=host.docker.internal:host-gateway` to `docker run`.
 
 **13 sequential workflow executions passed** in the full lifecycle:
 

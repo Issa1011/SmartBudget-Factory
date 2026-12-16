@@ -96,6 +96,22 @@ Drop preserves the workspace and history, prevents retries, and sets `Dropped`.
 It does not delete work, close PRs, or cancel a running process. A closed unmerged
 PR becomes `Stuck`; only human merge of the current tested PR leads to `Done`.
 
+## Flagged: changed existing tests
+
+After its own test run, the runner lists files that existed in the attempt's base
+commit and were modified or deleted under `smartbudget/tests/`, in any `.github/`
+directory, or named `conftest.py`. New test files are not flagged. The list is
+`result.flags` in the runner task JSON; QA revisions keep flags from earlier
+published attempts of the same PR. Flags do not block publication.
+
+When a PR is created or updated with flags, Collect runner results adds the
+`Flagged` label to both the issue and the PR and puts a warning section with the
+flagged files at the top of the PR description: the agent may have made the tests
+pass by changing the tests. The real test exit code stays in the description.
+`Flagged` is added beside the state label and never replaces it; Track Pull
+request re-adds it after setting `Your QA`. The factory never removes `Flagged`;
+the owner decides. Create the `Flagged` label in the GitHub repository once.
+
 ## Advanced: advisory AI review
 
 After creating or updating a factory PR, Collect runner results asks the existing

@@ -32,6 +32,25 @@ def project_file(name):
             and path.suffix.lower() in ALLOWED_SUFFIXES)
 
 
+def guarded_path(name):
+    """Eksisterende tests, CI-konfiguration og pytest-fixtures kan få tests til at bestå."""
+    path = Path(name)
+    return (name.startswith("smartbudget/tests/") or ".github" in path.parts[:-1]
+            or path.name == "conftest.py")
+
+
+def flagged_files(workspace, base, git):
+    """Filer fra base_commit som er ændret eller slettet (staged eller ej). Nye filer giver ikke flag."""
+    flags = set()
+    for cached in ((), ("--cached",)):
+        fields = git(workspace, "diff", *cached, "--name-status", "--no-renames", "-z", base, "--").split("\0")
+        for status, name in zip(fields[0::2], fields[1::2]):
+            # A = ny fil; alle andre statusser (M, D, T ...) ændrer noget, der fandtes i base.
+            if status and name and not status.startswith("A") and guarded_path(name):
+                flags.add(name)
+    return sorted(flags)
+
+
 def child_environment():
     # API-nøgler og Git-tokens gives aldrig videre til agent eller projekttests.
     allowed = {"PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT"}
@@ -119,6 +138,9 @@ def publish_task(task, result, git, check_changes, validate_workspace, repositor
     except OSError as error:
         result["tests"] = {"returncode": None, "stdout": "", "stderr": str(error), "timed_out": False}
         raise RuntimeError(f"Could not start tests: {error}") from error
+    # Advarsel til ejeren, ikke en blokering. QA-forsøg arver tidligere publicerede flag,
+    # så PR'ens advarsel ikke forsvinder, når en senere revision ikke rører testene igen.
+    result["flags"] = sorted(set(flagged_files(workspace, base, git)) | set(task.get("inherited_flags") or []))
     if result["tests"]["timed_out"] or result["tests"]["returncode"] != 0:
         raise RuntimeError("Project tests failed or timed out; no commit or push was performed.")
     check_changes(workspace, issue, base)

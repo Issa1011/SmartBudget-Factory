@@ -45,7 +45,8 @@ def reset(name):
   else:
    task.update(status='completed',error=None,result={'pushed':True,'commit_hash':'abc','branch':'issue-9001','message':'Fixture implementation','tests':{'returncode':0,'stdout':'fixture passed /Users/PRIVATE/test.py','stderr':'PRIVATE-LOG-SENTINEL','command':['/Users/PRIVATE/python'],'timed_out':False}})
    issue['labels']=[{'name':'Building'}]
-   if name.startswith(('track','review_')) or name=='upsert':
+   if 'flagged' in name:task['result']['flags']=['smartbudget/tests/test_expenses.py','smartbudget/tests/test_`odd.py']
+   if name.startswith(('track','review_')) or name in ('upsert','flagged_upsert'):
     pr={'number':9002,'title':'Fixture PR','body':'Runner task ID: current\nRunner commit: abc','head':{'ref':'issue-9001','sha':'abc','repo':{'full_name':REPO}},'base':{'ref':'main'},'state':'open','draft':False,'merged':False}
     state['prs']=[pr]
     if name=='track_stale':pr['body']='Runner task ID: old\nRunner commit: abc';pr['state']='closed'
@@ -53,7 +54,8 @@ def reset(name):
     elif name=='track_merged':issue['labels']=[{'name':'Your QA'}];pr.update(state='closed',merged=True);issue['state']='closed'
     elif name=='track_running':task['status']='running'
     elif name=='track_approved':issue['labels']=[{'name':'Approved'}]
-    elif name=='upsert':pr['body']='Runner task ID: old\nRunner commit: oldsha'
+    elif name in ('upsert','flagged_upsert'):pr['body']='Runner task ID: old\nRunner commit: oldsha'
+    elif name=='track_flagged':pr['body']+='\n<!-- FACTORY-FLAGGED -->';pr['labels']=[{'name':'Flagged'}]
  if name.startswith('review_'):
   task['specification']='Acceptance Criteria:\n1. Negative amounts must be clamped to zero.\n2. Add a regression test.'
   if name=='review_done':issue.update(state='closed',labels=[{'name':'Done'}]);state['prs'][0].update(state='closed',merged=True)
@@ -138,6 +140,15 @@ def issue(number):
   state['calls'].append({'path':request.path,'body':request.json})
   if 'labels' in request.json:item['labels']=[{'name':l} for l in request.json['labels']]
  return jsonify(item)
+@app.post('/repos/'+REPO+'/issues/<int:number>/labels')
+def add_labels(number):
+ # Like GitHub: adds labels and keeps existing ones (PRs share the issue label API).
+ item=next((i for i in state['issues'] if i['number']==number),None) or next(p for p in state['prs'] if p['number']==number)
+ state['calls'].append({'path':request.path,'body':request.json})
+ labels=item.setdefault('labels',[])
+ for name in request.json['labels']:
+  if name not in [l['name'] for l in labels]:labels.append({'name':name})
+ return jsonify(labels)
 @app.route('/repos/'+REPO+'/issues/<int:number>/comments',methods=['GET','POST'])
 def comments(number):
  items=state['comments'][str(number)]

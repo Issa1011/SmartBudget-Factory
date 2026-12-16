@@ -27,7 +27,7 @@ flowchart TD
 |---|---|
 | Refine Task | `Ideas` and specification feedback → Ollama → `Ready for approval`; never approves. |
 | Start Task | Validates owner input and runner history; starts/resumes attempts, records owner QA approval or drops inactive work. |
-| Collect runner results | Matches current task, routes failure/question, creates or updates the PR only after completed and pushed, then attempts a non-blocking advisory AI review. |
+| Collect runner results | Matches current task, routes failure/question, creates or updates the PR only after completed and pushed, adds the `Flagged` warning when existing tests changed, then attempts a non-blocking advisory AI review. |
 | Track Pull request | Matches issue branch, repository/base, current task ID and tested commit; routes open, closed and merged PRs. |
 
 All poll once per minute and have a 1,800-second workflow execution limit.
@@ -83,6 +83,26 @@ push. A failed push can retry the same tested commit without rerunning Codex.
 Start comments identify the task ID; PR bodies identify both task ID and commit.
 Tracking requires those to match the latest completed/pushed runner attempt and
 the PR head. `Done` requires an actual human merge. Factory code never merges.
+
+## Flagged test changes
+
+After running the project tests, `publish.py` compares the workspace (staged and
+unstaged) with the attempt's base commit using `git diff --name-status`. Files that
+existed there and were modified or deleted under `smartbudget/tests/`, in a
+`.github/` directory or named `conftest.py` become `result.flags`. Added files are
+not flagged. A QA attempt inherits flags from the previously published attempt, so
+the PR warning stays while the PR still contains those changes. Flags are a
+warning for the owner; they do not block commit or push.
+
+Collect runner results adds the `Flagged` label (GitHub's add-labels API, which
+keeps existing labels) to the issue and PR and a marked warning section to the PR
+description. State transitions elsewhere replace issue labels, so Track Pull
+request re-adds `Flagged` after `Your QA` when the current PR carries the marker or
+label. `Flagged` is never a workflow state and is never removed by the factory.
+
+Because `check_changes` already rejects any change outside `smartbudget/`, a root
+`.github/` or `conftest.py` change stops the attempt before publication; the flag
+covers such files inside `smartbudget/`.
 
 ## Advisory review branch (Advanced)
 

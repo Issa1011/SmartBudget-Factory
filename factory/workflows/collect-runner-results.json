@@ -313,7 +313,7 @@
         "base": "main",
         "head": "={{ $json.result.branch }}",
         "title": "={{ $json.title }}",
-        "body": "={{ \"Automatically implemented by SmartBudget Factory.\\n\\nRunner task ID: \" + $json.task_id + \"\\nRunner commit: \" + $json.result.commit_hash + \"\\n\\n## Implementation\\n\" + $json.result.message + \"\\n\\n## Tests\\n\" + JSON.stringify({returncode: $json.result.tests?.returncode, timed_out: $json.result.tests?.timed_out}) + \"\\n\\nCloses #\" + $json.issue_number }}",
+        "body": "={{ \"Automatically implemented by SmartBudget Factory.\\n\\nRunner task ID: \" + $json.task_id + \"\\nRunner commit: \" + $json.result.commit_hash + \"\\n\\n\" + ($json.result.flags?.length ? \"## ⚠️ Flagged: existing tests or CI changed\\n<!-- FACTORY-FLAGGED -->\\n**Warning: the agent may have made the tests pass by changing the tests.** The runner's own test result below is real, but these files existed before this task and were modified or deleted:\\n\" + $json.result.flags.slice(0, 50).map(f => \"\\n- `\" + String(f).split(\"`\").join(\"'\").split(\"\\n\").join(\" \").split(\"\\r\").join(\" \") + \"`\").join(\"\") + ($json.result.flags.length > 50 ? \"\\n- … and \" + ($json.result.flags.length - 50) + \" more\" : \"\") + \"\\n\\nReview these changes before merging. This warning does not approve, block or merge the PR.\\n\\n\" : \"\") + \"## Implementation\\n\" + $json.result.message + \"\\n\\n## Tests\\n\" + JSON.stringify({returncode: $json.result.tests?.returncode, timed_out: $json.result.tests?.timed_out}) + \"\\n\\nCloses #\" + $json.issue_number }}",
         "owner": {
           "__rl": true,
           "value": "Issa1011",
@@ -631,7 +631,7 @@
         "nodeCredentialType": "githubApi",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ {body: \"Automatically implemented by SmartBudget Factory.\\n\\nRunner task ID: \" + $json.task_id + \"\\nRunner commit: \" + $json.result.commit_hash + \"\\n\\n\" + $json.result.message + \"\\n\\nTests: \" + JSON.stringify({returncode: $json.result.tests?.returncode, timed_out: $json.result.tests?.timed_out}) + \"\\n\\nCloses #\" + $json.issue_number} }}",
+        "jsonBody": "={{ {body: \"Automatically implemented by SmartBudget Factory.\\n\\nRunner task ID: \" + $json.task_id + \"\\nRunner commit: \" + $json.result.commit_hash + \"\\n\\n\" + ($json.result.flags?.length ? \"## ⚠️ Flagged: existing tests or CI changed\\n<!-- FACTORY-FLAGGED -->\\n**Warning: the agent may have made the tests pass by changing the tests.** The runner's own test result below is real, but these files existed before this task and were modified or deleted:\\n\" + $json.result.flags.slice(0, 50).map(f => \"\\n- `\" + String(f).split(\"`\").join(\"'\").split(\"\\n\").join(\" \").split(\"\\r\").join(\" \") + \"`\").join(\"\") + ($json.result.flags.length > 50 ? \"\\n- … and \" + ($json.result.flags.length - 50) + \" more\" : \"\") + \"\\n\\nReview these changes before merging. This warning does not approve, block or merge the PR.\\n\\n\" : \"\") + $json.result.message + \"\\n\\nTests: \" + JSON.stringify({returncode: $json.result.tests?.returncode, timed_out: $json.result.tests?.timed_out}) + \"\\n\\nCloses #\" + $json.issue_number} }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -1051,6 +1051,47 @@
           "name": "GitHub account"
         }
       }
+    },
+    {
+      "name": "Prepare Flagged labels",
+      "id": "3f0c9a52-7d1e-4b8a-9c61-2e5f4a8d7b13",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        -480
+      ],
+      "parameters": {
+        "jsCode": "// Flagged is a warning label added next to the state label; it never changes state.\nconst tasks=$('Route runner result').all().map(i=>i.json);\nconst seen=new Set();\nreturn $input.all().flatMap((item,index)=>{\n const p=item.json;\n const task=tasks.find(t=>t.status==='completed' && t.result?.pushed===true &&\n   t.result.commit_hash===p.head?.sha && t.result.branch===p.head?.ref &&\n   p.body?.includes('Runner task ID: '+t.task_id));\n const flags=task?.result?.flags;\n if(!Array.isArray(flags) || !flags.length || !Number.isInteger(p.number) ||\n    p.head?.repo?.full_name!=='Issa1011/SmartBudget-Factory' || p.base?.ref!=='main') return [];\n return [task.issue_number,p.number].filter(n=>Number.isInteger(n) && !seen.has(n) && seen.add(n))\n   .map(number=>({json:{number,flags},pairedItem:{item:index}}));\n});"
+      }
+    },
+    {
+      "name": "Add Flagged label",
+      "id": "a6d2e4f8-1b3c-4e5d-8f7a-9b0c1d2e3f41",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2020,
+        -480
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/' + $json.number + '/labels' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({labels: ['Flagged']}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
     }
   ],
   "connections": {
@@ -1247,6 +1288,11 @@
             "node": "Prepare advisory review",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Prepare Flagged labels",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -1256,6 +1302,11 @@
         [
           {
             "node": "Prepare advisory review",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Flagged labels",
             "type": "main",
             "index": 0
           }
@@ -1424,6 +1475,17 @@
         [
           {
             "node": "Format advisory result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Flagged labels": {
+      "main": [
+        [
+          {
+            "node": "Add Flagged label",
             "type": "main",
             "index": 0
           }
