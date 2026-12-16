@@ -116,11 +116,37 @@ before publication and discards stale conclusions. Diff/context limits and
 incomplete patches are disclosed in the comment. The five completed tasks are
 not backfilled or reopened. See [AI-review tests and limits](docs/ai-review.md).
 
+## Advanced: Flagged and metrics
+
+The factory adds `Flagged` to a PR and its issue when existing tests, any
+`conftest.py` or `.github/` change, with a warning comment and a warning section
+listing the flagged files in the PR description: tests may pass because the agent
+changed them. New tests alone do not trigger it. Status changes preserve this supplementary label;
+the owner retains the final decision.
+
+A small persistent SQLite ledger counts Done/first-run tasks, coding-agent
+questions, Stuck events, retries, QA iterations and measured work time. Repeated
+delivery is deduplicated. Show the overview with:
+
+```sh
+.venv/bin/python factory/runner/metrics.py
+.venv/bin/python factory/runner/metrics.py --write-docs   # needs gh auth; read-only
+```
+
+`--write-docs` reads label events with `gh api` and writes [docs/metrics.md](docs/metrics.md)
+and `docs/metrics.json`: per-task Approved → first Your QA and Approved → Done
+times with median and mean. Answers to agent questions are shown separately and
+do not count as an extra Building attempt for first-run success.
+
+See [group-1 design, historical evidence, tests and limits](docs/advanced-group1.md)
+for the one-time historical import, metric definitions and missing-data markers.
+No separate dashboard or new container isolation is introduced.
+
 ## Tests
 
 ```sh
 .venv/bin/python -m pytest -q -p no:cacheprovider
-node factory/tests/test_review_output.js
+node --test factory/tests/test_review_output.js factory/tests/test_quality_output.js
 ```
 
 The Python command runs all Python tests, including the runner's local Git fixtures and
@@ -143,6 +169,7 @@ against HTTP fixtures; see [workflow test instructions](docs/basic-b-qa.md).
 
 Each runner attempt has one shared 30-minute work deadline from workspace
 preparation through Codex, tests and Git. Cleanup can take a short additional
-period. Task history is in memory; do not restart the runner during work.
+period. Executable task history is in memory; do not restart the runner during work.
+Metrics persist separately in SQLite.
 Comment processing is limited to 100 comments, and cross-service operations are
 not atomic. These are documented limits, not claims of production-grade recovery.

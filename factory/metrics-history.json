@@ -1,0 +1,220 @@
+{
+  "attempts": [
+    {
+      "task_id": "1c7bf9c2-b077-4eb4-956f-4535c02a5161",
+      "issue_number": 3,
+      "status": "unknown",
+      "attempt_kind": "unknown",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/issues/3#issuecomment-7500782090"
+    },
+    {
+      "task_id": "4af6009c-1454-4944-975a-9004910c70b9",
+      "issue_number": 7,
+      "status": "waiting_for_you",
+      "attempt_kind": "initial",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/issues/7#issuecomment-7701299430"
+    },
+    {
+      "task_id": "52c82f74-8525-4dd2-90e8-87e8015869de",
+      "issue_number": 7,
+      "status": "completed",
+      "attempt_kind": "answer",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/issues/7#issuecomment-7702141882"
+    },
+    {
+      "task_id": "78772ca2-ed0b-454c-a6b0-a94cc0326625",
+      "issue_number": 9,
+      "status": "failed",
+      "attempt_kind": "initial",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/issues/9#issuecomment-7732519455 (timestamps: runner snapshot 2026-12-16)",
+      "started_at": "2026-12-15T10:57:33.080404+00:00",
+      "finished_at": "2026-12-15T10:57:33.137745+00:00"
+    },
+    {
+      "task_id": "06217071-fa39-4002-a6db-e30518461140",
+      "issue_number": 9,
+      "status": "completed",
+      "attempt_kind": "retry",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/issues/9#issuecomment-7732596000 (timestamps: runner snapshot 2026-12-16)",
+      "started_at": "2026-12-15T11:00:32.362648+00:00",
+      "finished_at": "2026-12-15T11:01:55.580009+00:00"
+    },
+    {
+      "task_id": "bce015cf-a652-464c-9960-639ac2ae543d",
+      "issue_number": 9,
+      "status": "completed",
+      "attempt_kind": "qa",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/issues/9#issuecomment-7746130465 (timestamps: runner snapshot 2026-12-16)",
+      "started_at": "2026-12-15T18:51:31.278035+00:00",
+      "finished_at": "2026-12-15T18:52:49.773797+00:00"
+    },
+    {
+      "task_id": "dacedcaf-5fbf-4f0c-acfe-216c4e6ef92e",
+      "issue_number": 11,
+      "status": "completed",
+      "attempt_kind": "initial",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/issues/11#issuecomment-7746464334 (timestamps: runner snapshot 2026-12-16)",
+      "started_at": "2026-12-15T19:03:32.593315+00:00",
+      "finished_at": "2026-12-15T19:05:48.351693+00:00"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "github-event:37959647728",
+      "issue_number": 2,
+      "kind": "stuck",
+      "occurred_at": "2026-12-02T12:56:03Z",
+      "source": "https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/events/37959647728"
+    },
+    {
+      "event_id": "github-event:37960371395",
+      "issue_number": 2,
+      "kind": "stuck",
+      "occurred_at": "2026-12-02T13:03:07Z",
+      "source": "https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/events/37960371395"
+    },
+    {
+      "event_id": "github-event:37965921469",
+      "issue_number": 2,
+      "kind": "stuck",
+      "occurred_at": "2026-12-02T13:54:52Z",
+      "source": "https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/events/37965921469"
+    },
+    {
+      "event_id": "done:2",
+      "issue_number": 2,
+      "kind": "done",
+      "occurred_at": "2026-12-04T03:40:25Z",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/pull/4"
+    },
+    {
+      "event_id": "github-event:38173156840",
+      "issue_number": 3,
+      "kind": "stuck",
+      "occurred_at": "2026-12-04T04:16:07Z",
+      "source": "https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/events/38173156840"
+    },
+    {
+      "event_id": "done:3",
+      "issue_number": 3,
+      "kind": "done",
+      "occurred_at": "2026-12-08T00:51:04Z",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/pull/6"
+    },
+    {
+      "event_id": "question:4af6009c-1454-4944-975a-9004910c70b9",
+      "issue_number": 7,
+      "kind": "question",
+      "occurred_at": "2026-12-14T14:03:05Z",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/issues/7#issuecomment-7701499633"
+    },
+    {
+      "event_id": "done:7",
+      "issue_number": 7,
+      "kind": "done",
+      "occurred_at": "2026-12-14T14:43:10Z",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/pull/8"
+    },
+    {
+      "event_id": "github-event:39427692366",
+      "issue_number": 9,
+      "kind": "stuck",
+      "occurred_at": "2026-12-15T10:58:21Z",
+      "source": "https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/events/39427692366"
+    },
+    {
+      "event_id": "done:9",
+      "issue_number": 9,
+      "kind": "done",
+      "occurred_at": "2026-12-15T18:57:50Z",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/pull/10"
+    },
+    {
+      "event_id": "done:11",
+      "issue_number": 11,
+      "kind": "done",
+      "occurred_at": "2026-12-15T19:14:05Z",
+      "source": "https://github.com/Issa1011/SmartBudget-Factory/pull/12"
+    }
+  ],
+  "coverage": [
+    {
+      "issue_number": 2,
+      "complete": [
+        "stuck"
+      ]
+    },
+    {
+      "issue_number": 3,
+      "complete": [
+        "stuck"
+      ]
+    },
+    {
+      "issue_number": 7,
+      "complete": [
+        "stuck",
+        "questions"
+      ]
+    },
+    {
+      "issue_number": 9,
+      "complete": [
+        "attempts",
+        "questions",
+        "stuck",
+        "retries",
+        "qa_iterations",
+        "runtime_seconds"
+      ]
+    },
+    {
+      "issue_number": 11,
+      "complete": [
+        "attempts",
+        "questions",
+        "stuck",
+        "retries",
+        "qa_iterations",
+        "runtime_seconds"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "issue_number": 2,
+      "comments": 20,
+      "events": 90,
+      "complete_pages": true
+    },
+    {
+      "issue_number": 3,
+      "comments": 6,
+      "events": 28,
+      "complete_pages": true
+    },
+    {
+      "issue_number": 7,
+      "comments": 7,
+      "events": 26,
+      "complete_pages": true
+    },
+    {
+      "issue_number": 9,
+      "comments": 11,
+      "events": 31,
+      "complete_pages": true
+    },
+    {
+      "issue_number": 11,
+      "comments": 4,
+      "events": 18,
+      "complete_pages": true
+    }
+  ],
+  "notes": [
+    "Read-only GitHub issue comments/events and merged PR metadata; complete first pages (<100).",
+    "Runner snapshot taken before restart. Issue 9 includes intentional failure and human QA.",
+    "Older manual runs cannot be reconstructed fully; missing fields are not zero."
+  ]
+}

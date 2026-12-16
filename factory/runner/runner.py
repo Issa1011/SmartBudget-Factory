@@ -8,9 +8,11 @@ from uuid import uuid4
 from flask import Flask, jsonify, request
 
 if __package__:
+    from . import metrics
     from .deadline import scope, TOTAL_SECONDS
     from .agent import prepare_workspace, resume_workspace, run_task, issue9_fault_enabled
 else:
+    import metrics
     from deadline import scope, TOTAL_SECONDS
     from agent import prepare_workspace, resume_workspace, run_task, issue9_fault_enabled
 
@@ -76,6 +78,8 @@ def create_task():
                 if existing.get("request_payload") != data:
                     return jsonify({"error": "request_id was used with different data."}), 409
                 return jsonify(existing), 200
+            if metrics.has_request(request_id):
+                return jsonify({"error": "Request already recorded before restart; inspect history before retrying."}), 409
         if any(task["status"] in ("queued", "running") for task in tasks.values()):
             return jsonify({"error": "An active task already exists."}), 409
 
@@ -119,6 +123,8 @@ def create_task():
             "workspace": workspace,
             "previous_task_id": previous_id,
             "request_id": request_id,
+            "attempt_kind": {"failed": "retry", "completed": "qa", "waiting_for_you": "answer"}.get(previous["status"], "initial") if previous else "initial",
+            "_metrics_tracked": True,
             "request_payload": data,
             "deadline_monotonic": deadline,
             "expected_remote_commit": ((previous.get("result") or {}).get("commit_hash")
@@ -132,6 +138,10 @@ def create_task():
             "result": None,
             "error": None,
         }
+        try:
+            metrics.record_task(task)
+        except Exception:
+            return jsonify({"error": "Metrics storage unavailable; attempt was not started."}), 503
         tasks[task_id] = task
         if previous:
             previous["resumed_by"] = task_id
@@ -146,6 +156,7 @@ def create_task():
                 previous.pop("resumed_by", None)
             task.update(status="failed", finished_at=datetime.now(timezone.utc).isoformat(),
                         error=str(error))
+            metrics.record_task(task)
 
     return jsonify(accepted_task), 202
 
@@ -163,6 +174,23 @@ def drop_task(task_id):
             return jsonify({"error": "Only the latest inactive task can be dropped."}), 409
         task.update(status="dropped", dropped_at=datetime.now(timezone.utc).isoformat())
         return jsonify(task)
+
+
+@app.get("/metrics")
+def get_metrics():
+    return jsonify(metrics.report())
+
+
+@app.post("/metrics/events")
+def post_metric():
+    data = request.get_json(silent=True)
+    try:
+        if not isinstance(data, dict):
+            raise ValueError("Expected a JSON object.")
+        metrics.record_event(data)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify({"recorded": True})
 
 
 @app.get("/tasks")

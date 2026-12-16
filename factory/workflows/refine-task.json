@@ -114,13 +114,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $json.issueNumber }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Refining"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Refining\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -213,13 +209,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Return task to refining').item.json.number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Ready for approval"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Ready for approval\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -329,11 +321,7 @@
         },
         "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Refining"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Refining\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -426,13 +414,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Get ideas').item.json.number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Ready for approval"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Ready for approval\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -501,13 +485,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Get ideas').item.json.number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Stuck"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Stuck\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -579,13 +559,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Return task to refining').item.json.number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Stuck"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Stuck\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -639,6 +615,218 @@
           "name": "GitHub account"
         }
       }
+    },
+    {
+      "name": "Read labels before Return task to refining",
+      "id": "03dbaece-288e-4a65-8ae8-c783bc8519c7",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3330,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($json.issueNumber) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Read labels before Return task to approval",
+      "id": "dbfa1d79-b3ff-4b02-824a-a7908133a140",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3400,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($('Return task to refining').item.json.number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Read labels before Set status to refining",
+      "id": "d3f86859-3fca-4424-ab2f-7710868bc33f",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3470,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($json.number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Read labels before Set status to ready for approval",
+      "id": "8dc5d892-b6b8-4103-8ac3-c6bc675bf777",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3540,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($('Get ideas').item.json.number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Read labels before Mark refinement as stuck",
+      "id": "ef0a3ed4-77d7-421d-8d65-07474e6be759",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3610,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($('Get ideas').item.json.number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Read labels before Mark revision as stuck",
+      "id": "73a53649-79bf-42ee-87c2-17969daa7404",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3680,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($('Return task to refining').item.json.number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Record metric: Mark refinement as stuck",
+      "id": "1d66a75b-abe6-47c6-858b-6b37c8e40df1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3750,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/metrics/events",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({issue_number:$json.number,kind:\"stuck\",event_id:'stuck:refine:'+ $('Get ideas').item.json.number+':'+$('Get ideas').item.json.updated_at,occurred_at:$now.toISO()}) }}",
+        "options": {
+          "timeout": 10000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "name": "Record metric: Mark revision as stuck",
+      "id": "49263362-7595-4a44-a594-e42cfe44083c",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3820,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/metrics/events",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({issue_number:$json.number,kind:\"stuck\",event_id:'stuck:revision:'+ $('Return task to refining').item.json.number+':'+$('Return task to refining').item.json.updated_at,occurred_at:$now.toISO()}) }}",
+        "options": {
+          "timeout": 10000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
     }
   ],
   "connections": {
@@ -684,7 +872,7 @@
       "main": [
         [
           {
-            "node": "Return task to refining",
+            "node": "Read labels before Return task to refining",
             "type": "main",
             "index": 0
           }
@@ -713,7 +901,7 @@
         ],
         [
           {
-            "node": "Mark revision as stuck",
+            "node": "Read labels before Mark revision as stuck",
             "type": "main",
             "index": 0
           }
@@ -724,7 +912,7 @@
       "main": [
         [
           {
-            "node": "Return task to approval",
+            "node": "Read labels before Return task to approval",
             "type": "main",
             "index": 0
           }
@@ -746,7 +934,7 @@
       "main": [
         [
           {
-            "node": "Set status to refining ",
+            "node": "Read labels before Set status to refining",
             "type": "main",
             "index": 0
           }
@@ -775,7 +963,7 @@
         ],
         [
           {
-            "node": "Mark refinement as stuck",
+            "node": "Read labels before Mark refinement as stuck",
             "type": "main",
             "index": 0
           }
@@ -786,7 +974,7 @@
       "main": [
         [
           {
-            "node": "Set status to ready for approval",
+            "node": "Read labels before Set status to ready for approval",
             "type": "main",
             "index": 0
           }
@@ -811,6 +999,11 @@
             "node": "Post refinement error",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Record metric: Mark refinement as stuck",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -820,6 +1013,77 @@
         [
           {
             "node": "Post revision error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Record metric: Mark revision as stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Return task to refining": {
+      "main": [
+        [
+          {
+            "node": "Return task to refining",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Return task to approval": {
+      "main": [
+        [
+          {
+            "node": "Return task to approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Set status to refining": {
+      "main": [
+        [
+          {
+            "node": "Set status to refining ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Set status to ready for approval": {
+      "main": [
+        [
+          {
+            "node": "Set status to ready for approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Mark refinement as stuck": {
+      "main": [
+        [
+          {
+            "node": "Mark refinement as stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Mark revision as stuck": {
+      "main": [
+        [
+          {
+            "node": "Mark revision as stuck",
             "type": "main",
             "index": 0
           }
@@ -834,7 +1098,7 @@
     "availableInMCP": true,
     "executionTimeout": 1800
   },
-  "versionId": "67879177-a915-4c02-919b-ca352b5671c0",
+  "versionId": "530bee8c-4a46-494d-9fb0-15f8369895d3",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"

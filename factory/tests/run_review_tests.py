@@ -16,7 +16,7 @@ for scenario in scenarios:
  try:
   api('/scenario/'+scenario,{})
   execute('collect-runner-results');s=api('/state')
-  comments=s['comments']['9002'];calls=s['review_calls']
+  comments=[c for c in s['comments']['9002'] if c['body'].startswith('<!-- FACTORY-AI-REVIEW')];calls=s['review_calls']
   if scenario in ('review_done','review_comments_error','review_pagination','review_existing','review_race'):
    assert not calls,s
    if scenario=='review_race':assert len(comments)==1 and comments[0]['body'].endswith('Earlier reservation'),s
@@ -46,7 +46,7 @@ for scenario in scenarios:
    # Repeated collection must never call the model again for this head commit.
    execute('collect-runner-results');again=api('/state')
    assert len(again['review_calls'])==len(calls),again
-   assert len(again['comments']['9002'])==1,again
+   assert len([c for c in again['comments']['9002'] if c['body'].startswith('<!-- FACTORY-AI-REVIEW')])==1,again
   if scenario in ('completed','upsert','review_failure','review_timeout','review_invalid','review_claim','review_publish_failure'):
    execute('track-pull-requests');s=api('/state')
    assert s['issues'][0]['labels']==[{'name':'Your QA'}],s

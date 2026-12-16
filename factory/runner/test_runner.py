@@ -5,6 +5,7 @@ from datetime import datetime
 from threading import Barrier, Event, Thread
 from time import monotonic, sleep
 from unittest.mock import patch
+import tempfile
 import os
 import unittest
 from flask.testing import FlaskClient
@@ -21,6 +22,11 @@ class AuthenticatedClient(FlaskClient):
 
 class RunnerTests(unittest.TestCase):
     def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        env = patch.dict(os.environ, {"FACTORY_METRICS_DB": temp.name + "/metrics.sqlite3"})
+        env.start()
+        self.addCleanup(env.stop)
         app.config["TESTING"] = True
         self.auth_env = patch.dict(os.environ, {"RUNNER_API_KEY": "test-api-key"})
         self.auth_env.start()

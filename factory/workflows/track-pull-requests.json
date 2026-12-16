@@ -16,7 +16,7 @@
       "typeVersion": 1.4,
       "position": [
         0,
-        -96
+        -48
       ],
       "id": "d593c87d-7332-4ebd-83c6-fdfcbb2e9b39",
       "name": "Schedule Trigger"
@@ -48,7 +48,7 @@
       "typeVersion": 1.1,
       "position": [
         224,
-        -96
+        -48
       ],
       "id": "16126f68-5128-47b0-be99-79dba6057024",
       "name": "Get pull requests ",
@@ -68,7 +68,7 @@
       "typeVersion": 2,
       "position": [
         448,
-        -96
+        -48
       ],
       "id": "cca7d6f1-c54f-4790-b747-41df56ab49ca",
       "name": "Identify linked issue"
@@ -96,7 +96,7 @@
       "typeVersion": 1.1,
       "position": [
         672,
-        -96
+        -48
       ],
       "id": "dec1f8f4-4ef2-4e1b-8623-82dcd492b2ca",
       "name": "Get linked issue",
@@ -137,7 +137,7 @@
       "typeVersion": 2.4,
       "position": [
         896,
-        -96
+        -48
       ],
       "id": "2ec09a2a-8c5b-4603-9ec7-bc9bd0686cf5",
       "name": "Verify task owner"
@@ -170,8 +170,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1120,
-        -96
+        1792,
+        -48
       ],
       "id": "5a787357-89a0-4c2c-a713-fd5c412694e1",
       "name": "Is task building"
@@ -204,7 +204,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1344,
+        2016,
         -192
       ],
       "id": "9ff79f62-b0b0-4b85-b32c-cda7fd6a7689",
@@ -238,7 +238,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1568,
+        2240,
         -240
       ],
       "id": "8f3b9abc-9b35-4460-9948-32dedeb4a835",
@@ -263,17 +263,13 @@
         },
         "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Your QA"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Your QA\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        1792,
+        2688,
         -240
       ],
       "id": "e2768a63-755f-4066-b4c4-960827d08dd1",
@@ -314,8 +310,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1344,
-        48
+        2016,
+        96
       ],
       "id": "0936f82f-957c-436d-96ac-f45ec4e60247",
       "name": "Is task awaiting QA"
@@ -348,8 +344,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1792,
-        0
+        2464,
+        48
       ],
       "id": "c29d2b45-0939-4fa9-ac4d-248211d500c1",
       "name": "Is pull request merged"
@@ -371,20 +367,16 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Match PR to current attempt').item.json.number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Done"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Done\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        2016,
-        -96
+        2912,
+        -48
       ],
       "id": "67e95a1e-d4a1-4741-a566-575a2ff203c7",
       "name": "Set status to done",
@@ -423,8 +415,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        2016,
-        96
+        2688,
+        144
       ],
       "id": "a37d0611-af3f-4e5d-a0fe-cb93efd5047c",
       "name": "Is pull request closed"
@@ -446,20 +438,16 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Match PR to current attempt').item.json.number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Stuck"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Stuck\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        2240,
-        96
+        3136,
+        144
       ],
       "id": "c26d7e7a-aa48-48ff-ad61-7557ad7ee389",
       "name": "Mark closed PR as stuck",
@@ -494,8 +482,8 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        2464,
-        96
+        3360,
+        48
       ],
       "id": "e37e6e39-035f-47d2-9899-153e2fa977fb",
       "name": "Post closed PR notification",
@@ -517,8 +505,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1568,
-        0
+        2240,
+        48
       ],
       "id": "9dcd14c2-3285-4b9e-84b4-6ff41d461041",
       "name": "Get pull request details",
@@ -539,8 +527,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1200,
-        -96
+        1120,
+        -48
       ],
       "id": "fa0ac680-f213-4332-860f-0b2bbc744bb8",
       "name": "Get current attempt comments",
@@ -552,17 +540,17 @@
       }
     },
     {
+      "parameters": {
+        "jsCode": "const history=$input.all().flatMap(i=>Array.isArray(i.json)?i.json:[i.json]);\nconst comments=$(\"Get current attempt comments\").all();\nconst issues=[...new Map($('Get linked issue').all().map(i=>[i.json.number,i.json])).values()];\nconst prs=$('Identify linked issue').all().map(i=>i.json).sort((a,b)=>b.number-a.number);\nconst output=[];\nfor(const issue of issues) {\n const cs=comments.map((i,index)=>({...i.json,index})).filter(c=>c.issue_url?.endsWith('/issues/'+issue.number));\n if(cs.length>=100) throw new Error('Comment pagination limit reached');\n const latest=cs.filter(c=>c.user?.login==='Issa1011' && c.body?.startsWith('[FACTORY-STATUS] Task started automatically by the Python runner.')).sort((a,b)=>b.id-a.id)[0];\n const taskId=latest?.body.match(/Runner task ID:\\s*(\\S+)/)?.[1];\n const pr=prs.find(p=>p.issueNumber===issue.number && p.taskId===taskId);\n const task=history.filter(t=>t.issue_number===issue.number).at(-1);\n if(pr && task?.task_id===taskId && task.status==='completed' && task.result?.pushed===true && task.result.commit_hash===pr.head.sha && issue.user?.login==='Issa1011' && issue.labels?.some(l=>['Building','Your QA'].includes(l.name)))\n   output.push({json:{...issue,current_pr:pr},pairedItem:{item:0}});\n}\nreturn output;"
+      },
       "name": "Match PR to current attempt",
       "id": "54e1be92-6180-4191-8f9d-7e342798a447",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        0,
-        0
-      ],
-      "parameters": {
-        "jsCode": "const history=$input.all().flatMap(i=>Array.isArray(i.json)?i.json:[i.json]);\nconst comments=$(\"Get current attempt comments\").all();\nconst issues=[...new Map($('Get linked issue').all().map(i=>[i.json.number,i.json])).values()];\nconst prs=$('Identify linked issue').all().map(i=>i.json).sort((a,b)=>b.number-a.number);\nconst output=[];\nfor(const issue of issues) {\n const cs=comments.map((i,index)=>({...i.json,index})).filter(c=>c.issue_url?.endsWith('/issues/'+issue.number));\n if(cs.length>=100) throw new Error('Comment pagination limit reached');\n const latest=cs.filter(c=>c.user?.login==='Issa1011' && c.body?.startsWith('[FACTORY-STATUS] Task started automatically by the Python runner.')).sort((a,b)=>b.id-a.id)[0];\n const taskId=latest?.body.match(/Runner task ID:\\s*(\\S+)/)?.[1];\n const pr=prs.find(p=>p.issueNumber===issue.number && p.taskId===taskId);\n const task=history.filter(t=>t.issue_number===issue.number).at(-1);\n if(pr && task?.task_id===taskId && task.status==='completed' && task.result?.pushed===true && task.result.commit_hash===pr.head.sha && issue.user?.login==='Issa1011' && issue.labels?.some(l=>['Building','Your QA'].includes(l.name)))\n   output.push({json:{...issue,current_pr:pr},pairedItem:{item:0}});\n}\nreturn output;"
-      }
+        1568,
+        -48
+      ]
     },
     {
       "parameters": {
@@ -574,8 +562,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1000,
-        600
+        1344,
+        -48
       ],
       "id": "fc23fa9d-edf2-4a39-a1ef-6c73004edfc1",
       "name": "Get runner task history",
@@ -586,8 +574,143 @@
           "name": "SmartBudget Runner API"
         }
       }
+    },
+    {
+      "parameters": {
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($json.number) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Read labels before Set statud to your QA",
+      "id": "f3b78f74-595f-4112-b160-e6e06eea864a",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2464,
+        -240
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($('Match PR to current attempt').item.json.number) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Read labels before Set status to done",
+      "id": "b642ac0c-2284-4c5e-b623-67e479119bcc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2688,
+        -48
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($('Match PR to current attempt').item.json.number) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Read labels before Mark closed PR as stuck",
+      "id": "2e347f18-b2dc-46a6-8b6a-af3624b6d18a",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2912,
+        144
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/metrics/events",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({issue_number:$json.number,kind:\"done\",event_id:'done:'+$json.number,occurred_at:$now.toISO()}) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "name": "Record metric: Set status to done",
+      "id": "b767e5cc-602e-4b0b-88a2-eca4010a30ea",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3136,
+        -48
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/metrics/events",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({issue_number:$json.number,kind:\"stuck\",event_id:'stuck:pr:'+$('Match PR to current attempt').item.json.current_pr.number+':'+$('Match PR to current attempt').item.json.current_pr.head.sha,occurred_at:$now.toISO()}) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "name": "Record metric: Mark closed PR as stuck",
+      "id": "fc4cb500-3b48-4a5a-82dc-764135ec629a",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3360,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      }
     }
   ],
+  "pinData": {},
   "connections": {
     "Schedule Trigger": {
       "main": [
@@ -684,7 +807,7 @@
       "main": [
         [
           {
-            "node": "Set statud to your QA",
+            "node": "Read labels before Set statud to your QA",
             "type": "main",
             "index": 0
           }
@@ -706,7 +829,7 @@
       "main": [
         [
           {
-            "node": "Set status to done",
+            "node": "Read labels before Set status to done",
             "type": "main",
             "index": 0
           }
@@ -724,7 +847,7 @@
       "main": [
         [
           {
-            "node": "Mark closed PR as stuck",
+            "node": "Read labels before Mark closed PR as stuck",
             "type": "main",
             "index": 0
           }
@@ -737,6 +860,11 @@
         [
           {
             "node": "Post closed PR notification",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Record metric: Mark closed PR as stuck",
             "type": "main",
             "index": 0
           }
@@ -786,6 +914,50 @@
           }
         ]
       ]
+    },
+    "Read labels before Set statud to your QA": {
+      "main": [
+        [
+          {
+            "node": "Set statud to your QA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Set status to done": {
+      "main": [
+        [
+          {
+            "node": "Set status to done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Mark closed PR as stuck": {
+      "main": [
+        [
+          {
+            "node": "Mark closed PR as stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set status to done": {
+      "main": [
+        [
+          {
+            "node": "Record metric: Set status to done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -795,7 +967,7 @@
     "availableInMCP": true,
     "executionTimeout": 1800
   },
-  "versionId": "95954c51-928c-4926-9912-8af01b27c71f",
+  "versionId": "22e4310f-63bd-4d11-93d2-90aee52b12c6",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"

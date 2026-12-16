@@ -363,13 +363,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $json.issue_number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Building"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Building\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -443,13 +439,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $('Select owner action').first().json.issue_number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Stuck"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Stuck\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -548,13 +540,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $json.issue_number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Dropped"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Dropped\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -628,13 +616,9 @@
           "cachedResultName": "SmartBudget-Factory",
           "cachedResultUrl": "https://github.com/Issa1011/SmartBudget-Factory"
         },
-        "issueNumber": "={{ $json.issue_number }}",
+        "issueNumber": "={{ $json.number }}",
         "editFields": {
-          "labels": [
-            {
-              "label": "Approved"
-            }
-          ]
+          "labels": "={{ [...new Set([...$json.labels.map(l=>l.name).filter(n=>![\"Ideas\", \"Refining\", \"Ready for approval\", \"Approved\", \"Building\", \"Waiting for you\", \"Stuck\", \"Your QA\", \"Done\", \"Dropped\"].includes(n)), \"Approved\"])].map(label=>({label})) }}"
         }
       },
       "type": "n8n-nodes-base.github",
@@ -654,6 +638,137 @@
       },
       "notes": "Only reached for an explicit /factory qa command with feedback from the configured issue owner. Records the human decision; never model approval. The next scheduled run starts the revision.",
       "notesInFlow": true
+    },
+    {
+      "name": "Read labels before Set status to building",
+      "id": "3e52e470-ac6c-4388-bfc9-72b218e99d7f",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3260,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($json.issue_number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Read labels before Mark build as stuck",
+      "id": "5f2ec743-b7c7-4a5b-b82b-8b742209d600",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3330,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($('Select owner action').first().json.issue_number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Read labels before Set status to dropped",
+      "id": "0660709e-2ac1-4921-b70c-5c77d2a4a1bc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3400,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($json.issue_number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Read labels before Record owner QA approval",
+      "id": "1f8b862e-65d6-41df-b6d7-34587087ba6a",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3470,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.github.com/repos/Issa1011/SmartBudget-Factory/issues/\" + ($json.issue_number) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "CLtDDyvjWdwwZjb8",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "name": "Record metric: Mark build as stuck",
+      "id": "b03467e7-bdaa-4ba9-9a0c-68771c3c98a9",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3540,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/metrics/events",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({issue_number:$json.number,kind:\"stuck\",event_id:'stuck:start:'+$('Select owner action').first().json.request_id,occurred_at:$now.toISO()}) }}",
+        "options": {
+          "timeout": 10000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bcr8iNW1w6Eg3vMv",
+          "name": "SmartBudget Runner API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
     }
   ],
   "connections": {
@@ -745,7 +860,7 @@
         ],
         [
           {
-            "node": "Mark build as stuck",
+            "node": "Read labels before Mark build as stuck",
             "type": "main",
             "index": 0
           }
@@ -791,7 +906,7 @@
         ],
         [
           {
-            "node": "Record owner QA approval",
+            "node": "Read labels before Record owner QA approval",
             "type": "main",
             "index": 0
           }
@@ -802,14 +917,14 @@
       "main": [
         [
           {
-            "node": "Set status to building",
+            "node": "Read labels before Set status to building",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Mark build as stuck",
+            "node": "Read labels before Mark build as stuck",
             "type": "main",
             "index": 0
           }
@@ -834,6 +949,11 @@
             "node": "Post build error",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Record metric: Mark build as stuck",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -842,14 +962,14 @@
       "main": [
         [
           {
-            "node": "Set status to dropped",
+            "node": "Read labels before Set status to dropped",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Mark build as stuck",
+            "node": "Read labels before Mark build as stuck",
             "type": "main",
             "index": 0
           }
@@ -866,6 +986,50 @@
           }
         ]
       ]
+    },
+    "Read labels before Set status to building": {
+      "main": [
+        [
+          {
+            "node": "Set status to building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Mark build as stuck": {
+      "main": [
+        [
+          {
+            "node": "Mark build as stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Set status to dropped": {
+      "main": [
+        [
+          {
+            "node": "Set status to dropped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labels before Record owner QA approval": {
+      "main": [
+        [
+          {
+            "node": "Record owner QA approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -875,7 +1039,7 @@
     "availableInMCP": true,
     "executionTimeout": 1800
   },
-  "versionId": "42da2858-c7ab-4517-941a-4e3b17e763df",
+  "versionId": "80a97799-71d8-49cb-a42d-8fa285c1a8d4",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "b35e8ccc87cc08b528ba73feb3edee83fec1beae944846e3db57043a4ff470d7"

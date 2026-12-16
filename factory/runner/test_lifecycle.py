@@ -14,7 +14,9 @@ import test_publish
 
 class LifecycleTests(TestCase):
     def setUp(self):
-        self.env=patch.dict('os.environ',{'RUNNER_API_KEY':'qa-key'}); self.env.start()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.env=patch.dict('os.environ',{'RUNNER_API_KEY':'qa-key', 'FACTORY_METRICS_DB':temp.name+'/metrics.sqlite3'}); self.env.start()
         self.addCleanup(self.env.stop)
         runner.tasks.clear(); self.addCleanup(runner.tasks.clear)
         self.client=runner.app.test_client()
