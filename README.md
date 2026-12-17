@@ -9,7 +9,7 @@ merges tasks.
 
 ## Delivered application
 
-All five functional issues are closed with the `Done` label and their PRs merged:
+All six functional issues are closed with the `Done` label and their PRs merged:
 
 | Feature | Issue | PR |
 |---|---|---|
@@ -18,9 +18,27 @@ All five functional issues are closed with the `Done` label and their PRs merged
 | Monthly budget | [#7](https://github.com/Issa1011/SmartBudget-Factory/issues/7) | [#8](https://github.com/Issa1011/SmartBudget-Factory/pull/8) |
 | Current-month financial overview | [#9](https://github.com/Issa1011/SmartBudget-Factory/issues/9) | [#10](https://github.com/Issa1011/SmartBudget-Factory/pull/10) |
 | One savings goal | [#11](https://github.com/Issa1011/SmartBudget-Factory/issues/11) | [#12](https://github.com/Issa1011/SmartBudget-Factory/pull/12) |
+| Expenses sorted by amount, largest first | [#17](https://github.com/Issa1011/SmartBudget-Factory/issues/17) | [#18](https://github.com/Issa1011/SmartBudget-Factory/pull/18) |
 
 SmartBudget uses Streamlit and SQLite. Money is handled with `Decimal` and stored
 as decimal text. The database is local and excluded from Git.
+
+## Advanced features
+
+The advanced part is implemented:
+
+- **The factory's own check (`Flagged`):** the runner runs the tests itself and
+  publishes only if they pass. PRs that change existing tests, `conftest.py` or
+  `.github/` get the `Flagged` label and a warning. Issue #17 / PR #18 is a real example.
+- **Docker isolation of the agent:** optional mode where Codex runs in a closed
+  container without GitHub credentials; see the
+  [agent container guide](factory/agent-container/README.md).
+- **AI review:** Ollama posts an advisory comment on the PR; it never approves or merges.
+- **Review comments back to the agent:** the owner writes `/factory qa` with feedback
+  on the issue, and the agent revises the same PR. Reviews written directly on the
+  GitHub PR are not read by the factory.
+- **Metrics:** lead times, attempts, questions, Stuck and QA iterations per task in
+  [docs/metrics.md](docs/metrics.md).
 
 ## Run SmartBudget
 
@@ -140,7 +158,7 @@ do not count as an extra Building attempt for first-run success.
 
 See [group-1 design, historical evidence, tests and limits](docs/advanced-group1.md)
 for the one-time historical import, metric definitions and missing-data markers.
-No separate dashboard or new container isolation is introduced.
+No separate dashboard is introduced.
 
 ## Advanced: agent in a closed container
 

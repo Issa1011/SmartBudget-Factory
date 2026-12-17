@@ -236,7 +236,7 @@ def render_markdown(doc):
         '- #9 indeholder en bevidst fejltest (Stuck og retry) og en QA-rettelse, hvor `Approved` blev sprunget over '
         'før QA-forsøget (det oprindelige forløb før rettelsen af QA-flowet).',
         '- Ejer og factory deler GitHub-konto, så label-events viser ikke, om et menneske eller n8n satte labelen.',
-        '- Tallene er en lille stikprøve (fem opgaver) og egner sig ikke til statistiske konklusioner.',
+        f"- Tallene er en lille stikprøve ({doc['tasks_done']} færdige opgaver) og egner sig ikke til statistiske konklusioner.",
         '',
     ]
     return '\n'.join(lines)
