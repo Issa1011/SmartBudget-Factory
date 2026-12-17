@@ -17,14 +17,20 @@ def test_register_and_reload_multiple_expenses(database):
     assert list_expenses(database) == []
     register_expense("12.50", date(2026, 12, 4), " Food ", database)
     register_expense("0.1234567890123456789", "2024-02-29", "Transport", database)
+    register_expense("9", "2026-12-05", "Books", database)
+    register_expense("12.5", "2026-12-01", "Rent", database)
+    register_expense("100", "2026-12-02", "Travel", database)
     initialize_database(database)
     assert list_expenses(database) == [
+        {"amount": "100", "date": "2026-12-02", "category": "Travel"},
         {"amount": "12.50", "date": "2026-12-04", "category": "Food"},
+        {"amount": "12.5", "date": "2026-12-01", "category": "Rent"},
+        {"amount": "9", "date": "2026-12-05", "category": "Books"},
         {"amount": "0.1234567890123456789", "date": "2024-02-29",
          "category": "Transport"},
     ]
     with sqlite3.connect(database) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM expenses").fetchone()[0] == 2
+        assert connection.execute("SELECT COUNT(*) FROM expenses").fetchone()[0] == 5
 
 
 @pytest.mark.parametrize("amount", ["", "abc", "0", "-1", "NaN", "Infinity", "-Infinity", None])

@@ -1,6 +1,7 @@
 """Validate expenses and store them in a local SQLite database."""
 
 from contextlib import closing
+from decimal import Decimal
 from pathlib import Path
 import sqlite3
 
@@ -58,4 +59,5 @@ def list_expenses(database_path=DATABASE_PATH):
         rows = connection.execute(
             "SELECT amount, date, category FROM expenses ORDER BY id"
         ).fetchall()
+    rows.sort(key=lambda row: Decimal(row["amount"]), reverse=True)
     return [dict(row) for row in rows]
