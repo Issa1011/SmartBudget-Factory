@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-17T00:47:04+01:00",
+  "generated_at": "2026-12-17T13:35:27+01:00",
   "repository": "Issa1011/SmartBudget-Factory",
-  "tasks_done": 5,
-  "done_first_run": 1,
+  "tasks_done": 6,
+  "done_first_run": 2,
   "first_run_unknown": [
     2,
     3,
@@ -10,7 +10,7 @@
   ],
   "totals": {
     "attempts": {
-      "known": 6,
+      "known": 7,
       "missing_issues": [
         2,
         3,
@@ -53,7 +53,7 @@
       ]
     },
     "runtime_seconds": {
-      "known": 297.528,
+      "known": 336.297,
       "missing_issues": [
         2,
         3,
@@ -196,20 +196,43 @@
         "approved_to_first_your_qa_seconds": 255.0,
         "approved_to_done_seconds": 735.0
       }
+    },
+    {
+      "issue_number": 17,
+      "done": true,
+      "first_run": true,
+      "known": {
+        "attempts": 1,
+        "answers": 0,
+        "questions": 0,
+        "stuck": 0,
+        "retries": 0,
+        "qa_iterations": 0,
+        "runtime_seconds": 38.769
+      },
+      "missing": [],
+      "lead_times": {
+        "first_approved_at": "2026-12-17T12:00:35Z",
+        "first_your_qa_at": "2026-12-17T12:02:56Z",
+        "done_at": "2026-12-17T12:31:56Z",
+        "building_labels": 1,
+        "approved_to_first_your_qa_seconds": 141.0,
+        "approved_to_done_seconds": 1881.0
+      }
     }
   ],
   "lead_time_summary": {
     "approved_to_first_your_qa_seconds": {
-      "count": 5,
+      "count": 6,
       "missing_issues": [],
-      "median": 3245.0,
-      "mean": 122479.0
+      "median": 1792.5,
+      "mean": 102089.3
     },
     "approved_to_done_seconds": {
-      "count": 5,
+      "count": 6,
       "missing_issues": [],
-      "median": 28840.0,
-      "mean": 128653.0
+      "median": 16299.0,
+      "mean": 107524.3
     }
   }
 }

@@ -42,4 +42,4 @@ Filen er genereret af `factory/runner/metrics.py --write-docs`; ret den ikke i h
 - Starten er *første* `Approved`. Hvis `Approved` blev fjernet og først sat igen senere (#2 og #3), tæller hele mellemperioden med; derfor er deres tider lange og trækker gennemsnittet op. Medianen er mere robust.
 - #9 indeholder en bevidst fejltest (Stuck og retry) og en QA-rettelse, hvor `Approved` blev sprunget over før QA-forsøget (det oprindelige forløb før rettelsen af QA-flowet).
 - Ejer og factory deler GitHub-konto, så label-events viser ikke, om et menneske eller n8n satte labelen.
-- Tallene er en lille stikprøve (fem opgaver) og egner sig ikke til statistiske konklusioner.
+- Tallene er en lille stikprøve (5 færdige opgaver) og egner sig ikke til statistiske konklusioner.
