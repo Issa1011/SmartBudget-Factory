@@ -189,3 +189,46 @@ coverage remains explicit. Human status transitions precede n8n metric delivery,
 so GitHub and SQLite are not an atomic transaction. See
 [group-1 design and validation](advanced-group1.md) for precise definitions,
 recovery limits, evidence and tests.
+
+## Advanced: agent container on a closed network
+
+With `FACTORY_AGENT_MODE=docker` (default `host`), `agent.py` starts Codex in a
+fresh container per attempt instead of on the host. The trust boundary moves:
+
+```mermaid
+flowchart LR
+    subgraph host[Host: trusted]
+        Runner[Runner<br/>GitHub credentials, RUNNER_API_KEY]
+        WS[(Workspace issue-N)]
+    end
+    subgraph net[factory-agent-net: internal Docker network]
+        Agent[Agent container: Codex only]
+        Proxy[Egress proxy, allowlist]
+    end
+    Runner -->|docker run --rm, deadline, kill| Agent
+    WS -->|/work rw, .git ro| Agent
+    Agent --> Proxy -->|chatgpt.com, auth.openai.com, api.openai.com| Model[(OpenAI model)]
+    Runner -->|tests, checks, commit, push| GitHub[(GitHub)]
+```
+
+- The container gets only the workspace (`.git` read-only), the read-only Codex
+  login, the output schema and a result directory. No host environment, SSH keys,
+  `~/.gitconfig`, GitHub token or `RUNNER_API_KEY`.
+- `factory-agent-net` is `internal`: no route, no external DNS, no access to the
+  runner, n8n or Ollama. Only `factory-agent-proxy` (tinyproxy, default-deny
+  allowlist, CONNECT to 443) bridges to the model and login hosts.
+- Non-root, `--cap-drop ALL`, `no-new-privileges`, read-only root with tmpfs,
+  2 GB memory, 2 CPUs, 512 processes. Codex keeps its `workspace-write` sandbox
+  with network disabled inside the container; a narrow seccomp exception lets
+  its bubblewrap create a user namespace.
+- The shared 30-minute deadline applies; on expiry the runner kills the Docker
+  client and runs `docker kill` and `docker rm --force`. Output schema and
+  `completed`/`question`/`failed` handling are unchanged. All runner checks
+  (`check_changes`, workspace validation, sandboxed tests, publication filters)
+  still run on the host after the container exits.
+
+What it does not protect: the Codex login token is a secret inside the container
+and could be sent to an allowed OpenAI host; allowed hosts can carry data; code
+produced by the agent still runs in the host test sandbox; Docker Desktop's VM
+kernel is shared. Domain evidence, threat model, `verify.sh` results and setup are
+in [factory/agent-container/README.md](../factory/agent-container/README.md).

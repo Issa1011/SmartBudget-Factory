@@ -142,6 +142,25 @@ See [group-1 design, historical evidence, tests and limits](docs/advanced-group1
 for the one-time historical import, metric definitions and missing-data markers.
 No separate dashboard or new container isolation is introduced.
 
+## Advanced: agent in a closed container
+
+Optionally, Codex runs in its own container on the internal Docker network
+`factory-agent-net`, which can reach only an egress proxy that allows the OpenAI
+model/login hosts (`chatgpt.com`, `auth.openai.com`, `api.openai.com`). The
+container gets the workspace (`.git` read-only) and a read-only Codex login, but
+no GitHub token, SSH keys, `~/.gitconfig` or `RUNNER_API_KEY`. Only the runner
+commits and pushes. The default stays host mode.
+
+```sh
+docker compose -f factory/agent-container/docker-compose.yml build
+docker compose -f factory/agent-container/docker-compose.yml up -d egress-proxy
+factory/agent-container/verify.sh          # network, host files, real Codex run, deadline kill
+FACTORY_AGENT_MODE=docker .venv/bin/python factory/runner/runner.py   # with RUNNER_API_KEY as usual
+```
+
+The Codex login remains a secret inside the container and allowed OpenAI hosts
+can still carry data; see the [threat model and verification](factory/agent-container/README.md).
+
 ## Tests
 
 ```sh
@@ -161,6 +180,7 @@ against HTTP fixtures; see [workflow test instructions](docs/basic-b-qa.md).
 - `factory/runner/`: authenticated Flask API, isolated workspaces, coding agent,
   shared deadline, tested publication and runner tests.
 - `factory/workflows/`: four n8n exports; no decrypted credentials or pinned data.
+- `factory/agent-container/`: agent image, closed network, egress proxy and `verify.sh`.
 - `factory/tests/`: isolated n8n integration fixtures and lifecycle checks.
 - [Architecture](docs/architecture.md): components, state transitions and trust boundaries.
 - [QA and operating guide](docs/basic-b-qa.md): reproducible workflow tests and limitations.
