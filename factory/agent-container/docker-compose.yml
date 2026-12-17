@@ -1,0 +1,42 @@
+# Closed network for the coding agent.
+#   docker compose -f factory/agent-container/docker-compose.yml build
+#   docker compose -f factory/agent-container/docker-compose.yml up -d egress-proxy
+# The agent container itself is started per task by the runner (agent.py),
+# never by compose; the "agent" service only defines how its image is built.
+name: factory-agent
+
+services:
+  egress-proxy:
+    build: ./proxy
+    image: factory-agent-proxy:tinyproxy-1.11.2
+    container_name: factory-agent-proxy
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, /run/tinyproxy, /var/log/tinyproxy]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    networks:
+      factory-agent-net: {}
+      factory-agent-egress: {}
+
+  agent:
+    profiles: [agent]
+    build:
+      context: ../..
+      dockerfile: factory/agent-container/Dockerfile
+    image: smartbudget-factory-agent:codex-0.170.0
+    network_mode: none
+
+networks:
+  # internal: no gateway, so containers here reach only each other (the proxy).
+  factory-agent-net:
+    name: factory-agent-net
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.77.0/24
+  # Outbound network used by the proxy alone.
+  factory-agent-egress:
+    name: factory-agent-egress

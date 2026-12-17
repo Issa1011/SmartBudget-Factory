@@ -19,6 +19,8 @@ class AgentTests(unittest.TestCase):
                      "title": "Expense registration", "specification": "Validate input"}
         self.process = Mock(pid=12345, returncode=0)
         self.process.communicate.return_value = ("Done", "Diagnostic")
+        # Disse tests dækker host-tilstand; docker-tilstand testes i test_agent_docker.py.
+        patch.dict(agent.os.environ, {"FACTORY_AGENT_MODE": "host"}).start()
         self.validation = patch.object(agent, "validate_workspace").start()
         patch.object(agent, "git", return_value="base-commit").start()
         self.change_check = patch.object(agent, "check_changes").start()

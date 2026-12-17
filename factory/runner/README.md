@@ -286,3 +286,15 @@ Historisk import, tælledefinitioner, ukendte værdier og begrænsninger er besk
 [Advanced gruppe 1](../../docs/advanced-group1.md). Metrics erstatter ikke den
 midlertidige opgavehistorik eller checkpoints. Stop aldrig aktive opgaver for at
 demonstrere genstart; brug den isolerede persistens-test.
+
+## Agent i container (`FACTORY_AGENT_MODE`)
+
+`FACTORY_AGENT_MODE=host` (standard) kører Codex på værten som hidtil.
+`FACTORY_AGENT_MODE=docker` kører Codex med `docker run --rm` på det lukkede
+netværk `factory-agent-net` via egress-proxyen. Kun workspace (`.git` read-only),
+Codex-login (read-only), output-skema og en resultatmappe monteres; intet
+værtsmiljø, ingen GitHub-token, SSH-nøgler, `~/.gitconfig` eller `RUNNER_API_KEY`.
+Ukendte værdier afvises. Valgfrit: `FACTORY_CODEX_AUTH_FILE` og `FACTORY_AGENT_IMAGE`.
+Netværk, proxy, grænser og mounts er faste i koden. Ved deadline dræbes og fjernes
+containeren. Runneren tester, committer og pusher stadig selv på værten.
+Opsætning, `verify.sh` og trusselsmodel: [`factory/agent-container/README.md`](../agent-container/README.md).
